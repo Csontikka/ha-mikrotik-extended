@@ -1612,6 +1612,40 @@ class TestGetInterface:
         # the physical port keeps its bare MAC, so no device-registry collision
         assert coord.ds["interface"]["ether1"]["port-mac-address"] == "AA:BB:CC:DD:EE:01"
 
+    def test_get_interface_copper_port_gets_negotiated_rate(self, hass):
+        """A copper port's /interface/ethernet row has no sfp-shutdown-temperature.
+
+        The listing fills it with its default of 0, which is not "", so the port
+        takes the SFP branch of the monitor. The rate must be read there too.
+        """
+        coord = _make_coordinator(hass)
+        rows = self._raw_interface_rows()
+        monitor_row = {
+            "name": "ether1",
+            "status": "link-ok",
+            "rate": "100Mbps",
+            "full-duplex": True,
+            "auto-negotiation": "done",
+            "advertising": "10M-baseT-half,10M-baseT-full,100M-baseT-half,100M-baseT-full,1G-baseT-half,1G-baseT-full",
+            "link-partner-advertising": "10M-baseT-half,10M-baseT-full,100M-baseT-half,100M-baseT-full",
+        }
+
+        def fake_query(path, *args, **kwargs):
+            if path == "/interface":
+                return rows
+            if path == "/interface/ethernet" and kwargs.get("command") == "monitor":
+                return [monitor_row]
+            if path == "/interface/ethernet":
+                return [{".id": "*1", "name": "ether1", "default-name": "ether1"}]
+            return []
+
+        coord.api.query = MagicMock(side_effect=fake_query)
+        coord.get_interface()
+
+        ether1 = coord.ds["interface"]["ether1"]
+        assert ether1["sfp-shutdown-temperature"] == 0
+        assert ether1["rate"] == "100Mbps"
+
 
 # ---------------------------------------------------------------------------
 # get_bridge

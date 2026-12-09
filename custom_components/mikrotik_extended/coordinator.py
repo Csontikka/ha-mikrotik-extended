@@ -2443,6 +2443,8 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
         if "sfp-shutdown-temperature" in vals and vals["sfp-shutdown-temperature"] != "":
             monitor_vals = [
                 {"name": "status", "default": "unknown"},
+                {"name": "rate", "default": "unknown"},
+                {"name": "full-duplex", "default": "unknown"},
                 {"name": "auto-negotiation", "default": "unknown"},
                 {"name": "advertising", "default": "unknown"},
                 {"name": "link-partner-advertising", "default": "unknown"},
