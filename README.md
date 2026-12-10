@@ -359,9 +359,9 @@ The file stays on the device: RouterOS does not expose file contents over its AP
         - action: mikrotik_extended.refresh_data
   ```
 
-- **Run Script** (`mikrotik_extended.run_script`): run a script of the router and read what it printed. The script button starts a script inside the API command, where a command that reports progress, `/tool/fetch` for one, answers the API instead of the script, so `[/tool/fetch ... as-value]` gives the script nothing. This action starts the script as a job of its own, the way a terminal does, and waits for it. With "Return response" enabled it returns `success`, the `output` of the script and, on a failure, a `reason`; a script that stops on an error is a failure, and its reason is in the log of the router. Without a response the action fails when the script does. The connection to the router is busy while the script runs, so keep it to scripts that end within a few seconds.
+- **Run Script** (`mikrotik_extended.run_script`): run a script of the router and read what it printed. The script button starts a script inside the API command, where a command that reports progress, `/tool/fetch` for one, answers the API instead of the script, so `[/tool/fetch ... as-value]` gives the script nothing. This action starts the script as a job of its own, the way a terminal does, and waits for it. With "Return response" enabled it returns `success`, the `output` of the script and, on a failure, a `reason`; a script that stops on an error is a failure, and its reason is in the log of the router. Without a response the action fails when the script does. A script that is not done within `timeout` seconds, 10 unless you say otherwise, is stopped on the router and the action fails as unconfirmed. While it runs, the output is held in a global variable of the router whose name begins with `haScriptOutput`; it is removed when read and gets no sensor. Text the script prints comes back as text: `yes` stays `yes`.
 
-  **Parameters:** `name` (required), `host` (optional; name the router if you have several, the script is otherwise run on each of them).
+  **Parameters:** `name` (required), `host` (optional; name the router if you have several, the script is otherwise run on each of them), `timeout` (optional, seconds, 1 to 300, default 10).
 
   ```yaml
   action: mikrotik_extended.run_script
