@@ -28,7 +28,7 @@ from .const import DEFAULT_VERIFY_SSL, DOMAIN, PLATFORMS
 from .coordinator import MikrotikCoordinator, MikrotikData, MikrotikTrackerCoordinator
 from .entity import raise_write_failed
 from .log_redaction import mask_secrets, mask_store
-from .mikrotikapi import MikrotikAPI
+from .mikrotikapi import SCRIPT_OUTPUT_TIMEOUT, MikrotikAPI
 
 SCRIPT_SCHEMA = vol.Schema({vol.Required("router"): cv.string, vol.Required("script"): cv.string})
 
@@ -253,15 +253,19 @@ def _make_run_script(hass: HomeAssistant):
         """
         name = call.data["name"]
         host_filter = call.data.get("host")
+        timeout = call.data["timeout"]
 
         results = {}
         failed_on = None
         for _entry, entry_data, router_host in _iter_runtime_entries(hass, host_filter):
             coordinator = entry_data.data_coordinator
-            success, output = await hass.async_add_executor_job(coordinator.api.run_script_output, name)
-            results[router_host] = {"success": success, "output": output}
+            success, output = await hass.async_add_executor_job(coordinator.api.run_script_output, name, timeout)
+            # The router sends text as single bytes; read it the way the
+            # names and comments of the router are read.
+            results[router_host] = {"success": success, "output": coordinator._decode_text(output)}
+            # A script that stopped half way may have changed something too.
+            await coordinator.async_request_refresh()
             if success:
-                await coordinator.async_request_refresh()
                 continue
             results[router_host]["reason"] = coordinator.api.last_write_failure or "unknown"
             failed_on = failed_on or coordinator
@@ -270,7 +274,7 @@ def _make_run_script(hass: HomeAssistant):
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="no_router_matches",
-                translation_placeholders={"host": str(host_filter)},
+                translation_placeholders={"host": host_filter or "(any)"},
             )
         if call.return_response:
             # The caller reads the outcome, and the output of a script that
@@ -395,7 +399,13 @@ async def async_setup(hass: HomeAssistant, _config: dict) -> bool:  # NOSONAR â€
         DOMAIN,
         "run_script",
         _make_run_script(hass),
-        schema=vol.Schema({vol.Required("name"): cv.string, vol.Optional("host"): cv.string}),
+        schema=vol.Schema(
+            {
+                vol.Required("name"): cv.string,
+                vol.Optional("host"): cv.string,
+                vol.Optional("timeout", default=SCRIPT_OUTPUT_TIMEOUT): vol.All(vol.Coerce(int), vol.Range(min=1, max=300)),
+            }
+        ),
         supports_response=SupportsResponse.OPTIONAL,
     )
 

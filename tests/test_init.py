@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.const import (
     CONF_HOST,
     CONF_NAME,
@@ -1108,6 +1109,7 @@ def _script_router(hass, host, outcome, reason=None):
     coord.api.run_script_output = MagicMock(return_value=outcome)
     coord.api.last_write_failure = reason
     coord.async_request_refresh = AsyncMock()
+    coord._decode_text = lambda text: text.encode("latin-1").decode("utf-8")
     entry.runtime_data = SimpleNamespace(data_coordinator=coord, tracker_coordinator=MagicMock())
     return coord
 
@@ -1119,7 +1121,7 @@ async def test_run_script_returns_the_output(hass):
     answer = await hass.services.async_call(DOMAIN, "run_script", {"name": "my script"}, blocking=True, return_response=True)
 
     assert answer == {"result": {"10.0.0.1": {"success": True, "output": "line one\nline two"}}}
-    coord.api.run_script_output.assert_called_once_with("my script")
+    coord.api.run_script_output.assert_called_once_with("my script", 10)
     coord.async_request_refresh.assert_awaited()
 
 
@@ -1130,7 +1132,17 @@ async def test_run_script_failure_is_in_the_response_with_the_output(hass):
     answer = await hass.services.async_call(DOMAIN, "run_script", {"name": "bad"}, blocking=True, return_response=True)
 
     assert answer == {"result": {"10.0.0.1": {"success": False, "output": "before", "reason": "script error"}}}
-    coord.async_request_refresh.assert_not_awaited()
+    # a script that stopped half way may have changed something
+    coord.async_request_refresh.assert_awaited()
+
+
+async def test_run_script_output_is_decoded_like_other_router_text(hass):
+    await async_setup(hass, {})
+    _script_router(hass, "10.0.0.1", (True, "árvíz".encode().decode("latin-1")))
+
+    answer = await hass.services.async_call(DOMAIN, "run_script", {"name": "s"}, blocking=True, return_response=True)
+
+    assert answer["result"]["10.0.0.1"]["output"] == "árvíz"
 
 
 async def test_run_script_failure_without_a_response_fails_the_call(hass):
@@ -1150,8 +1162,20 @@ async def test_run_script_host_filter_and_unknown_host(hass):
     answer = await hass.services.async_call(DOMAIN, "run_script", {"name": "s", "host": "10.0.0.2"}, blocking=True, return_response=True)
     assert list(answer["result"]) == ["10.0.0.2"]
     first.api.run_script_output.assert_not_called()
-    second.api.run_script_output.assert_called_once_with("s")
+    second.api.run_script_output.assert_called_once_with("s", 10)
 
     with pytest.raises(ServiceValidationError) as err:
         await hass.services.async_call(DOMAIN, "run_script", {"name": "s", "host": "10.9.9.9"}, blocking=True)
     assert err.value.translation_key == "no_router_matches"
+
+
+async def test_run_script_passes_the_timeout_and_bounds_it(hass):
+    await async_setup(hass, {})
+    coord = _script_router(hass, "10.0.0.1", (True, ""))
+
+    await hass.services.async_call(DOMAIN, "run_script", {"name": "s", "timeout": 60}, blocking=True)
+    coord.api.run_script_output.assert_called_once_with("s", 60)
+
+    for bad in (0, 301):
+        with pytest.raises(vol.Invalid):
+            await hass.services.async_call(DOMAIN, "run_script", {"name": "s", "timeout": bad}, blocking=True)

@@ -149,6 +149,7 @@ run_script:
     button for a script that reads the answer of /tool/fetch, which gets no
     answer when started by the button. Enable "Return response" to read the
     output; without it the action fails when the script stops on an error.
+    A script that is not done within the timeout is stopped.
   fields:
     name:
       name: Script
@@ -166,3 +167,13 @@ run_script:
       example: "192.168.88.1"
       selector:
         text:
+    timeout:
+      name: Timeout
+      description: Seconds the script may take before it is stopped.
+      required: false
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 300
+          unit_of_measurement: s
