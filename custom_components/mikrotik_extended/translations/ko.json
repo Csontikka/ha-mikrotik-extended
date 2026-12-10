@@ -289,6 +289,9 @@
     "router_not_found": {
       "message": "No configured router matches the host {host}, nothing was shut down."
     },
+    "no_router_matches": {
+      "message": "No configured router matches the host {host}."
+    },
     "write_refused": {
       "message": "{host}이(가) {target} 변경을 거부했습니다. 라우터의 사유는 로그에 있습니다."
     },

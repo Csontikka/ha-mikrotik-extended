@@ -15,7 +15,7 @@ from homeassistant.const import (
     CONF_USERNAME,
     CONF_VERIFY_SSL,
 )
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady, HomeAssistantError, ServiceValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.mikrotik_extended import (
@@ -322,6 +322,7 @@ async def test_async_setup_registers_services(hass):
     assert "refresh_data" in services
     assert "set_environment" in services
     assert "shutdown" in services
+    assert "run_script" in services
 
 
 # ---------------------------------------------------------------------------
@@ -1092,3 +1093,65 @@ async def test_shutdown_needs_reboot_rights(hass):
     await hass.services.async_call(DOMAIN, "shutdown", {"host": "192.168.88.1"}, blocking=True)
 
     coord.execute.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# run_script service
+# ---------------------------------------------------------------------------
+
+
+def _script_router(hass, host, outcome, reason=None):
+    entry = _make_entry(hass, data={"host": host, "username": "admin", "password": "x", "port": 0, "ssl": False})
+    coord = MagicMock()
+    coord.host = host
+    coord.config_entry = entry
+    coord.api.run_script_output = MagicMock(return_value=outcome)
+    coord.api.last_write_failure = reason
+    coord.async_request_refresh = AsyncMock()
+    entry.runtime_data = SimpleNamespace(data_coordinator=coord, tracker_coordinator=MagicMock())
+    return coord
+
+
+async def test_run_script_returns_the_output(hass):
+    await async_setup(hass, {})
+    coord = _script_router(hass, "10.0.0.1", (True, "line one\nline two"))
+
+    answer = await hass.services.async_call(DOMAIN, "run_script", {"name": "my script"}, blocking=True, return_response=True)
+
+    assert answer == {"result": {"10.0.0.1": {"success": True, "output": "line one\nline two"}}}
+    coord.api.run_script_output.assert_called_once_with("my script")
+    coord.async_request_refresh.assert_awaited()
+
+
+async def test_run_script_failure_is_in_the_response_with_the_output(hass):
+    await async_setup(hass, {})
+    coord = _script_router(hass, "10.0.0.1", (False, "before"), "script error")
+
+    answer = await hass.services.async_call(DOMAIN, "run_script", {"name": "bad"}, blocking=True, return_response=True)
+
+    assert answer == {"result": {"10.0.0.1": {"success": False, "output": "before", "reason": "script error"}}}
+    coord.async_request_refresh.assert_not_awaited()
+
+
+async def test_run_script_failure_without_a_response_fails_the_call(hass):
+    await async_setup(hass, {})
+    _script_router(hass, "10.0.0.1", (False, ""), "script not found")
+
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "run_script", {"name": "gone"}, blocking=True)
+    assert err.value.translation_key == "write_failed"
+
+
+async def test_run_script_host_filter_and_unknown_host(hass):
+    await async_setup(hass, {})
+    first = _script_router(hass, "10.0.0.1", (True, ""))
+    second = _script_router(hass, "10.0.0.2", (True, "two"))
+
+    answer = await hass.services.async_call(DOMAIN, "run_script", {"name": "s", "host": "10.0.0.2"}, blocking=True, return_response=True)
+    assert list(answer["result"]) == ["10.0.0.2"]
+    first.api.run_script_output.assert_not_called()
+    second.api.run_script_output.assert_called_once_with("s")
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "run_script", {"name": "s", "host": "10.9.9.9"}, blocking=True)
+    assert err.value.translation_key == "no_router_matches"

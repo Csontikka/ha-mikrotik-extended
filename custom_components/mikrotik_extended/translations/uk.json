@@ -289,6 +289,9 @@
     "router_not_found": {
       "message": "No configured router matches the host {host}, nothing was shut down."
     },
+    "no_router_matches": {
+      "message": "No configured router matches the host {host}."
+    },
     "write_refused": {
       "message": "{host} відхилив зміну {target}. Причина маршрутизатора є в журналі."
     },

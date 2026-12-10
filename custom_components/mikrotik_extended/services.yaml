@@ -140,3 +140,29 @@ shutdown:
       example: "192.168.88.1"
       selector:
         text:
+
+run_script:
+  name: Run script
+  description: >
+    Runs a script of the router as a job of its own, the way a terminal does,
+    waits for it and returns what it printed. Use it instead of the script
+    button for a script that reads the answer of /tool/fetch, which gets no
+    answer when started by the button. Enable "Return response" to read the
+    output; without it the action fails when the script stops on an error.
+  fields:
+    name:
+      name: Script
+      description: Name of the script on the router.
+      required: true
+      example: "my-script"
+      selector:
+        text:
+    host:
+      name: Host Filter
+      description: >
+        Only run the script on this router host.
+        If omitted, it is run on every configured router.
+      required: false
+      example: "192.168.88.1"
+      selector:
+        text:

@@ -26,6 +26,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, C
 
 from .const import DEFAULT_VERIFY_SSL, DOMAIN, PLATFORMS
 from .coordinator import MikrotikCoordinator, MikrotikData, MikrotikTrackerCoordinator
+from .entity import raise_write_failed
 from .log_redaction import mask_secrets, mask_store
 from .mikrotikapi import MikrotikAPI
 
@@ -242,6 +243,46 @@ def _make_set_environment(hass: HomeAssistant):
     return async_set_environment
 
 
+def _make_run_script(hass: HomeAssistant):
+    async def async_run_script(call):
+        """Run a script of the router and hand back what it printed.
+
+        The script button starts a script inside the API command. This action
+        starts it as a job of its own, the way a terminal does, which is what
+        a script that reads the answer of /tool/fetch needs.
+        """
+        name = call.data["name"]
+        host_filter = call.data.get("host")
+
+        results = {}
+        failed_on = None
+        for _entry, entry_data, router_host in _iter_runtime_entries(hass, host_filter):
+            coordinator = entry_data.data_coordinator
+            success, output = await hass.async_add_executor_job(coordinator.api.run_script_output, name)
+            results[router_host] = {"success": success, "output": output}
+            if success:
+                await coordinator.async_request_refresh()
+                continue
+            results[router_host]["reason"] = coordinator.api.last_write_failure or "unknown"
+            failed_on = failed_on or coordinator
+
+        if not results:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="no_router_matches",
+                translation_placeholders={"host": str(host_filter)},
+            )
+        if call.return_response:
+            # The caller reads the outcome, and the output of a script that
+            # stopped half way is part of it.
+            return {"result": results}
+        if failed_on is not None:
+            raise_write_failed(failed_on, f"script {name}")
+        return None
+
+    return async_run_script
+
+
 def _make_shutdown(hass: HomeAssistant):
     async def async_shutdown(call) -> None:
         """Power off a router.
@@ -348,6 +389,14 @@ async def async_setup(hass: HomeAssistant, _config: dict) -> bool:  # NOSONAR â€
         # Optional in the schema so the handler can report a readable error;
         # services.yaml still marks it required for the user interface.
         schema=vol.Schema({vol.Optional("host"): cv.string}),
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        "run_script",
+        _make_run_script(hass),
+        schema=vol.Schema({vol.Required("name"): cv.string, vol.Optional("host"): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
     )
 
     hass.services.async_register(

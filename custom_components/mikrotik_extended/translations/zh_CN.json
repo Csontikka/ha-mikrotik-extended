@@ -289,6 +289,9 @@
     "router_not_found": {
       "message": "No configured router matches the host {host}, nothing was shut down."
     },
+    "no_router_matches": {
+      "message": "No configured router matches the host {host}."
+    },
     "write_refused": {
       "message": "{host} 拒绝了对 {target} 的更改。路由器给出的原因在日志中。"
     },

@@ -289,6 +289,9 @@
     "router_not_found": {
       "message": "No configured router matches the host {host}, nothing was shut down."
     },
+    "no_router_matches": {
+      "message": "No configured router matches the host {host}."
+    },
     "write_refused": {
       "message": "{host} ने {target} में बदलाव अस्वीकार कर दिया। राउटर का कारण लॉग में है।"
     },

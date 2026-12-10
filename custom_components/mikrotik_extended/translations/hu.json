@@ -289,6 +289,9 @@
     "router_not_found": {
       "message": "A(z) {host} címhez nem tartozik beállított router, semmi nem lett leállítva."
     },
+    "no_router_matches": {
+      "message": "A(z) {host} címhez nem tartozik beállított router."
+    },
     "write_refused": {
       "message": "A(z) {host} elutasította a módosítást: {target}. A router indoklása a naplóban van."
     },

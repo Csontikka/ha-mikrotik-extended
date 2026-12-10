@@ -289,6 +289,9 @@
     "router_not_found": {
       "message": "No configured router matches the host {host}, nothing was shut down."
     },
+    "no_router_matches": {
+      "message": "No configured router matches the host {host}."
+    },
     "write_refused": {
       "message": "{host} recusou a alteração de {target}. O motivo do router está no registo."
     },
