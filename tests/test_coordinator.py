@@ -3026,6 +3026,19 @@ class TestSystemGetters:
         coord.get_netwatch()
         assert sorted(coord.ds["netwatch"].keys()) == ["1.1.1.1-icmp", "1.1.1.1-tcp-conn-443"]
 
+    def test_get_netwatch_probe_that_has_not_run_is_neither_up_nor_down(self, hass):
+        """After a reboot a probe reports "unknown" until its startup delay is over."""
+        coord = _make_coordinator(hass)
+        coord.api.query.return_value = [
+            {".id": "*1", "host": "1.1.1.1", "type": "icmp", "status": "unknown"},
+            {".id": "*2", "host": "8.8.8.8", "type": "icmp", "status": "up"},
+            {".id": "*3", "host": "9.9.9.9", "type": "icmp", "status": "down"},
+            {".id": "*4", "host": "4.4.4.4", "type": "icmp"},
+        ]
+        coord.get_netwatch()
+        states = {key: row["status"] for key, row in coord.ds["netwatch"].items()}
+        assert states == {"1.1.1.1-icmp": None, "8.8.8.8-icmp": True, "9.9.9.9-icmp": False, "4.4.4.4-icmp": None}
+
     def test_get_netwatch_identical_probes_get_suffix(self, hass):
         """Fully identical probes still get distinct, comment ordered references."""
         coord = _make_coordinator(hass)

@@ -3740,7 +3740,10 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
                 {"name": "interval"},
                 {"name": "port"},
                 {"name": "http-codes"},
-                {"name": "status", "type": "bool", "default": "unknown"},
+                # A probe that has not run yet, for the first five minutes
+                # after a reboot by default, reports "unknown". That is neither
+                # up nor down, and a text default would read as up.
+                {"name": "status", "type": "bool", "default": None},
                 {"name": "comment"},
                 {"name": "since"},
                 {"name": "loss-percent", "convert": "int"},

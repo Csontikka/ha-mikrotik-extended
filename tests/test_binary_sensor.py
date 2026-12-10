@@ -143,6 +143,16 @@ def _netwatch_sensor(hass, **row):
     return MikrotikNetwatchBinarySensor(_make_coordinator(hass, {"netwatch": {"1.1.1.1-icmp": data}}), desc, uid="1.1.1.1-icmp")
 
 
+async def test_netwatch_that_has_not_run_yet_is_unknown(hass):
+    """No verdict from the router is no state, not "connected"."""
+    sensor = _netwatch_sensor(hass, status=None)
+    assert sensor.is_on is None
+    assert sensor.state is None
+    assert sensor.icon == sensor.entity_description.icon_disabled
+    assert _netwatch_sensor(hass, status=True).state == "on"
+    assert _netwatch_sensor(hass, status=False).state == "off"
+
+
 async def test_netwatch_named_after_the_probe_name(hass):
     """The probe's own name wins over its comment."""
     sensor = _netwatch_sensor(hass, name="DNS", comment="Checks the upstream resolver every ten seconds")
