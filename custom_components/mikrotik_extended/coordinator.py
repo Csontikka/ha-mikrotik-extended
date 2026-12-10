@@ -150,6 +150,16 @@ def _package_enabled(packages: dict, name: str) -> bool:
     return name in packages and packages[name]["enabled"]
 
 
+# The state flags of a container row, in the order they are looked for. A
+# container between two states carries the flag of the transition only.
+_CONTAINER_STATE_FLAGS = ("stopped", "starting", "stopping", "running")
+
+
+def _flag_set(value) -> bool:
+    """Tell whether a RouterOS flag is set, sent as a bool or as text."""
+    return value is True or str(value).lower() in ("true", "yes", "1")
+
+
 # Newer RouterOS names a container with a generated UUID when the user does
 # not pick one; such a name is useless as a label.
 _GENERATED_CONTAINER_NAME = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
@@ -2947,17 +2957,21 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
             count = seen_per_iface.get(ref, 0) + 1
             seen_per_iface[ref] = count
             entry["uid-ref"] = ref if count == 1 else f"{ref}-{count}"
-            # RouterOS 7.23 dropped the "status" text in favour of a "stopped"
-            # flag, and like other RouterOS flags it is only present when set:
-            # a stopped container reports stopped=true while a running one
-            # omits the key entirely (verified live on 7.23.3). Map the new
-            # schema onto the old one so everything downstream keeps working
-            # on both generations.
+            # RouterOS 7.23 dropped the "status" text in favour of flags, and
+            # like other RouterOS flags each is only present while set. 7.23.3
+            # sends stopped=true for a stopped container and nothing for a
+            # running one; 7.25 names every state: running, stopped, and
+            # starting or stopping in between (all read live on 7.25.3). Map
+            # the flags onto the old text so everything downstream keeps
+            # working on every generation. No flag at all is the running
+            # container of 7.23.
             if not entry.get("status"):
-                stopped = str(entry.get("stopped", "")).lower() in ("true", "yes", "1")
-                entry["status"] = "stopped" if stopped else "running"
+                entry["status"] = next((state for state in _CONTAINER_STATE_FLAGS if _flag_set(entry.get(state))), "running")
             if not entry.get("repo") and entry.get("remote-image"):
                 entry["repo"] = entry["remote-image"]
+            # RouterOS 7.25 lists the mounts under "mount".
+            if not entry.get("mounts") and entry.get("mount"):
+                entry["mounts"] = entry["mount"]
 
         self.ds["containers"] = parse_api(
             data=self.ds["containers"],

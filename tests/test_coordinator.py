@@ -2844,6 +2844,43 @@ class TestMiscResourceGetters:
         # the raw router state stays visible instead of being flattened
         assert coord.ds["containers"]["veth3"]["status"] == "error"
 
+    @pytest.mark.parametrize(
+        ("flags", "status", "running"),
+        [
+            # RouterOS 7.25.3, read live: one flag per state, present only while set.
+            ({"running": True}, "running", True),
+            ({"stopped": True}, "stopped", False),
+            ({"starting": True}, "starting", False),
+            ({"stopping": True}, "stopping", False),
+            # RouterOS 7.23.3: a running container carries no flag at all.
+            ({}, "running", True),
+            # A flag sent as text, or sent while not set.
+            ({"stopped": "true"}, "stopped", False),
+            ({"stopped": False, "running": True}, "running", True),
+            ({"starting": False}, "running", True),
+            # The status text of RouterOS up to 7.22 wins over any flag.
+            ({"status": "error", "running": True}, "error", False),
+        ],
+    )
+    def test_get_containers_state_from_flags(self, hass, flags, status, running):
+        """Without a status text the state flags of the row say what the container does."""
+        coord = _make_coordinator(hass)
+        coord.api.query.return_value = [{".id": "*1", "name": "app", "interface": "veth1", **flags}]
+        coord.get_containers()
+        assert coord.ds["containers"]["veth1"]["status"] == status
+        assert coord.ds["containers"]["veth1"]["running"] is running
+
+    def test_get_containers_mounts_under_the_newer_name(self, hass):
+        """RouterOS 7.25 lists the mounts of a container under "mount"."""
+        coord = _make_coordinator(hass)
+        coord.api.query.return_value = [
+            {".id": "*1", "name": "new", "interface": "veth1", "mount": "data", "running": True},
+            {".id": "*2", "name": "old", "interface": "veth2", "mounts": "config", "status": "running"},
+            {".id": "*3", "name": "none", "interface": "veth3", "running": True},
+        ]
+        coord.get_containers()
+        assert [coord.ds["containers"][key]["mounts"] for key in ("veth1", "veth2", "veth3")] == ["data", "config", ""]
+
     def test_get_containers_legacy_tag_fallback(self, hass):
         """Older RouterOS builds report the image in 'tag' instead of 'repo'."""
         coord = _make_coordinator(hass)
