@@ -4052,7 +4052,9 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
         if rows:
             # The output of a script run passes through a variable for a
             # moment; it is not one of the user's and gets no sensor.
-            rows = [row for row in rows if not str(row.get("name", "")).startswith(SCRIPT_OUTPUT_VARIABLE)]
+            # Filtered in place: the rows remember their menu, which is what
+            # keeps the values out of the debug log.
+            rows[:] = [row for row in rows if not str(row.get("name", "")).startswith(SCRIPT_OUTPUT_VARIABLE)]
         self.ds["environment"] = parse_api(
             data=self.ds["environment"],
             source=rows,

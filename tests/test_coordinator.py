@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -22,6 +23,7 @@ from homeassistant.util.dt import utcnow
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.mikrotik_extended.const import CONF_SENSOR_INTERFACES, CONF_TRACK_HOSTS, DOMAIN
+from custom_components.mikrotik_extended.mikrotikapi import QueryRows
 
 
 # Provide IssueSeverity fallback for test environment
@@ -2128,6 +2130,17 @@ class TestFirewallRules:
         ]
         coord.get_environment()
         assert list(coord.ds["environment"]) == ["myVar"]
+
+    def test_get_environment_keeps_the_values_out_of_the_debug_log(self, hass, caplog):
+        """The filtered rows must still say which menu they are from, or the values are logged."""
+        coord = _make_coordinator(hass)
+        rows = QueryRows([{"name": "myVar", "value": "SUPERSECRET123"}, {"name": "haScriptOutputabc", "value": "x"}])
+        rows.path = "/system/script/environment"
+        coord.api.query.return_value = rows
+        with caplog.at_level(logging.DEBUG, logger="custom_components.mikrotik_extended"):
+            coord.get_environment()
+        assert "from /system/script/environment: " in caplog.text
+        assert "SUPERSECRET123" not in caplog.text
 
     def test_filter_rule_without_a_disabled_flag_is_enabled(self, hass):
         """RouterOS can leave "disabled" out of the reply for an enabled rule."""
