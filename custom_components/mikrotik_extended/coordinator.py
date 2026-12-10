@@ -150,9 +150,17 @@ def _package_enabled(packages: dict, name: str) -> bool:
     return name in packages and packages[name]["enabled"]
 
 
-# The state flags of a container row, in the order they are looked for. A
-# container between two states carries the flag of the transition only.
-_CONTAINER_STATE_FLAGS = ("stopped", "starting", "stopping", "running")
+# The state flags of a container row and the status text each stands for, in
+# the order they are looked for. A container between two states carries the
+# flag of the transition only, and one whose image is still being fetched
+# carries "downloading/extracting" (all read live on RouterOS 7.25.3).
+_CONTAINER_STATE_FLAGS = (
+    ("stopped", "stopped"),
+    ("downloading/extracting", "extracting"),
+    ("starting", "starting"),
+    ("stopping", "stopping"),
+    ("running", "running"),
+)
 
 
 def _flag_set(value) -> bool:
@@ -2961,12 +2969,12 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
             # like other RouterOS flags each is only present while set. 7.23.3
             # sends stopped=true for a stopped container and nothing for a
             # running one; 7.25 names every state: running, stopped, and
-            # starting or stopping in between (all read live on 7.25.3). Map
+            # and the steps in between (all read live on 7.25.3). Map
             # the flags onto the old text so everything downstream keeps
             # working on every generation. No flag at all is the running
             # container of 7.23.
             if not entry.get("status"):
-                entry["status"] = next((state for state in _CONTAINER_STATE_FLAGS if _flag_set(entry.get(state))), "running")
+                entry["status"] = next((text for flag, text in _CONTAINER_STATE_FLAGS if _flag_set(entry.get(flag))), "running")
             if not entry.get("repo") and entry.get("remote-image"):
                 entry["repo"] = entry["remote-image"]
             # RouterOS 7.25 lists the mounts under "mount".

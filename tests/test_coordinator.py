@@ -2852,10 +2852,14 @@ class TestMiscResourceGetters:
             ({"stopped": True}, "stopped", False),
             ({"starting": True}, "starting", False),
             ({"stopping": True}, "stopping", False),
+            ({"downloading/extracting": True}, "extracting", False),
             # RouterOS 7.23.3: a running container carries no flag at all.
             ({}, "running", True),
             # A flag sent as text, or sent while not set.
             ({"stopped": "true"}, "stopped", False),
+            ({"stopped": "yes"}, "stopped", False),
+            ({"running": "false"}, "running", True),
+            ({"stopped": "false", "starting": "true"}, "starting", False),
             ({"stopped": False, "running": True}, "running", True),
             ({"starting": False}, "running", True),
             # The status text of RouterOS up to 7.22 wins over any flag.
