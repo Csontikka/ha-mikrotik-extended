@@ -92,6 +92,9 @@ _SECRET_FIELDS_BY_PATH = {
     "/ip/dhcp-client": frozenset({"script"}),
     "/ipv6/dhcp-client": frozenset({"script"}),
     "/container/envs": frozenset({"value"}),
+    # RouterOS 7.25 sends the environment of a container with its row, and a
+    # start command can carry a token as an argument.
+    "/container": frozenset({"env", "env-current", "config-json", "cmd", "entrypoint"}),
     "/system/ntp/key": frozenset({"key"}),
     "/routing/rip/keys": frozenset({"key"}),
     # A community name is all it takes to read the router over SNMP v1 and v2c.

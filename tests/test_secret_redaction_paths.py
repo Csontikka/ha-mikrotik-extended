@@ -210,7 +210,17 @@ class TestFieldsOfMenusOnlyApiTestReads:
 
     @pytest.mark.parametrize(
         ("path", "field"),
-        [("/ipv6/dhcp-client", "script"), ("/routing/rip/keys", "key"), ("/snmp/community", "name")],
+        [
+            ("/ipv6/dhcp-client", "script"),
+            ("/routing/rip/keys", "key"),
+            ("/snmp/community", "name"),
+            # RouterOS 7.25 sends the environment of a container with its row.
+            ("/container", "env"),
+            ("/container", "env-current"),
+            ("/container", "config-json"),
+            ("/container", "cmd"),
+            ("/container", "entrypoint"),
+        ],
     )
     def test_fields_read_on_a_router_that_are_secret_in_their_menu_only(self, path, field):
         row = {".id": "*1", field: "CANARY", "comment": "kept"}
