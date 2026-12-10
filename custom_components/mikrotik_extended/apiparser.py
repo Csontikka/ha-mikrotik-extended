@@ -277,10 +277,14 @@ def generate_keymap(data, key_search) -> dict | None:
 #   matches_only
 # ---------------------------
 def matches_only(entry, only) -> bool:
-    """Return True if all variables are matched."""
+    """Return True if all variables are matched.
+
+    A tuple as the value matches any one of its members.
+    """
     ret = False
     for val in only:
-        if val["key"] in entry and entry[val["key"]] == val["value"]:
+        wanted = val["value"] if isinstance(val["value"], tuple) else (val["value"],)
+        if val["key"] in entry and entry[val["key"]] in wanted:
             ret = True
         else:
             ret = False

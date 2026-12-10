@@ -627,6 +627,12 @@ class TestFilters:
         only = [{"key": "type", "value": "ether"}, {"key": "running", "value": "yes"}]
         assert matches_only(entry, only) is False
 
+    def test_matches_only_any_member_of_a_tuple(self):
+        only = [{"key": "action", "value": ("dst-nat", "redirect")}]
+        assert matches_only({"action": "redirect"}, only) is True
+        assert matches_only({"action": "masquerade"}, only) is False
+        assert matches_only({"chain": "dstnat"}, only) is False
+
     def test_can_skip_matching(self):
         entry = {"type": "loopback"}
         skip = [{"name": "type", "value": "loopback"}]
