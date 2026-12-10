@@ -150,6 +150,7 @@ run_script:
     answer when started by the button. Enable "Return response" to read the
     output; without it the action fails when the script stops on an error.
     A script that is not done within the timeout is stopped.
+    Only an administrator may call it.
   fields:
     name:
       name: Script
