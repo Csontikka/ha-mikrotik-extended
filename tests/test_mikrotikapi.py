@@ -3,6 +3,7 @@
 from time import time
 from unittest.mock import MagicMock, patch
 
+import pytest
 from librouteros.exceptions import TrapError
 
 from custom_components.mikrotik_extended.mikrotikapi import MikrotikAPI
@@ -1776,70 +1777,152 @@ class TestArpPingStaleHandle:
         assert api.connected() is False
 
 
+class _ScriptRouter:
+    """A router as run_script_output sees it: scripts, /execute, the environment, the jobs."""
+
+    def __init__(self, prints="", fails=False, ready_after=0, begins=True, value=None):
+        self.prints, self.fails, self.ready_after, self.begins, self.value = prints, fails, ready_after, begins, value
+        self.sent = []
+        self.environment = []
+        self.asked = 0
+        self.removed = []
+        self.raise_on_execute = None
+        self.raise_on_environment = None
+
+    def path(self, menu):
+        return _ScriptMenu(self, menu)
+
+    def rawCmd(self, command, *words):
+        self.sent.append((command, *words))
+        if self.raise_on_execute:
+            raise self.raise_on_execute
+        script = words[0]
+        self.variable = script.split(":global ")[1].split(" ")[0]
+        begin = script.split('("')[1].split('"')[0]
+        mark = script.split(':put \\"')[1].split("\\")[0]
+        stored = (begin if self.begins else "") + self.prints + (f"\r\n{mark}" if self.fails else "")
+        self.stored = stored if self.value is None else self.value
+        return iter([{"ret": "*A1"}])
+
+
+class _ScriptMenu:
+    def __init__(self, router, menu):
+        self.router, self.menu = router, menu
+
+    def __bool__(self):
+        return True
+
+    def __iter__(self):
+        router = self.router
+        if self.menu == "/system/script":
+            return iter([{".id": "*1"}, {".id": "*5", "name": "my script"}])
+        if self.menu == "/system/script/environment":
+            if router.raise_on_environment:
+                raise router.raise_on_environment
+            router.asked += 1
+            rows = [{".id": "*E0", "name": "other", "value": "x"}]
+            if router.ready_after is not None and router.asked > router.ready_after and ("environment", "*E1") not in router.removed:
+                rows.append({".id": "*E1", "name": router.variable, "value": router.stored})
+            return iter(rows)
+        return iter([])
+
+    def __call__(self, command, **params):
+        self.router.removed.append((self.menu.rsplit("/", 1)[1], params[".id"]))
+        return iter([])
+
+
 class TestRunScriptOutput:
     """run_script_output: the script as a job of its own, with its output."""
 
     def setup_method(self):
         self.api = MikrotikAPI("192.168.88.1", "admin", "pass")
         self.api._connected = True
-        self.api._connection = MagicMock()
-        mock_path = MagicMock()
-        mock_path.__iter__ = MagicMock(side_effect=lambda: iter([{".id": "*1"}, {".id": "*5", "name": "my script"}]))
-        self.api._connection.path.return_value = mock_path
 
-    def _sent(self):
-        return self.api._connection.rawCmd.call_args.args
+    def _run(self, router, name="my script", timeout=10):
+        self.api._connection = router
+        with patch("custom_components.mikrotik_extended.mikrotikapi.sleep"):
+            return self.api.run_script_output(name, timeout)
 
     def test_output_is_returned_with_plain_line_ends(self):
-        self.api._connection.rawCmd.return_value = iter([{"ret": "line one\r\nline two"}])
-        assert self.api.run_script_output("my script") == (True, "line one\nline two")
-        command, script, flag = self._sent()
+        router = _ScriptRouter("line one\r\nline two")
+        assert self._run(router) == (True, "line one\nline two")
+        command, script = router.sent[0]
+        # the job is started and not waited for inside the command
         assert command == "/execute"
-        assert flag == "=as-string="
+        assert "=as-string=" not in router.sent[0]
         # addressed by id, the name is not part of the command line
         assert "/system script run *5 " in script
         assert "my script" not in script
+        # the variable is removed once read, and no job had to be stopped
+        assert router.removed == [("environment", "*E1")]
 
-    def test_script_that_stops_on_an_error_is_a_failure_with_its_output(self, caplog):
-        def answer(_command, script, _flag):
-            mark = script.split(':put "')[1].split('"')[0]
-            return iter([{"ret": f"before\r\n{mark}"}])
+    @pytest.mark.parametrize("printed", ["yes", "no", "true", "007", "1_0", " 12 "])
+    def test_output_that_reads_like_a_value_stays_text(self, printed):
+        """The API library turns a bare yes or 007 into True or 7; the first mark keeps it text."""
+        router = _ScriptRouter(printed)
+        assert self._run(router) == (True, printed)
+        assert '("script-output-' in router.sent[0][1]
 
-        self.api._connection.rawCmd.side_effect = answer
-        assert self.api.run_script_output("my script") == (False, "before")
+    def test_the_output_is_waited_for(self):
+        router = _ScriptRouter("late", ready_after=3)
+        assert self._run(router) == (True, "late")
+        assert router.asked == 4
+
+    def test_script_that_stops_on_an_error_is_a_failure_with_its_output(self):
+        assert self._run(_ScriptRouter("before", fails=True)) == (False, "before")
         assert self.api.last_write_failure == "script error"
         assert self.api.connected() is True
 
-    def test_the_mark_differs_between_runs(self):
-        self.api._connection.rawCmd.side_effect = lambda *_a: iter([{"ret": ""}])
-        self.api.run_script_output("my script")
-        first = self._sent()[1]
-        self.api.run_script_output("my script")
-        assert self._sent()[1] != first
+    def test_the_names_differ_between_runs(self):
+        first, second = _ScriptRouter(), _ScriptRouter()
+        self._run(first)
+        self._run(second)
+        assert first.sent[0][1] != second.sent[0][1]
+        assert first.variable.startswith("haScriptOutput")
 
     def test_script_without_output(self):
-        self.api._connection.rawCmd.return_value = iter([])
-        assert self.api.run_script_output("my script") == (True, "")
+        assert self._run(_ScriptRouter("")) == (True, "")
+
+    def test_script_that_is_not_done_in_time_is_stopped(self):
+        router = _ScriptRouter("never", ready_after=None)
+        with patch("custom_components.mikrotik_extended.mikrotikapi.time", side_effect=[0, 0, 1, 2, 99, 99]):
+            assert self._run(router, timeout=3) == (False, "")
+        assert self.api.last_write_failure == "timed out"
+        assert ("job", "*A1") in router.removed
+        assert self.api.connected() is True
+
+    def test_output_that_arrives_as_the_time_runs_out_is_still_read(self):
+        router = _ScriptRouter("just", ready_after=1)
+        with patch("custom_components.mikrotik_extended.mikrotikapi.time", side_effect=[0, 0, 99, 99]):
+            assert self._run(router, timeout=3) == (True, "just")
+
+    @pytest.mark.parametrize("value", [True, 7, "no mark"])
+    def test_a_stored_value_without_the_first_mark_is_not_a_success(self, value):
+        assert self._run(_ScriptRouter(value=value)) == (False, "")
+        assert self.api.connected() is True
 
     def test_script_not_found_sends_nothing(self):
-        assert self.api.run_script_output("other") == (False, "")
+        router = _ScriptRouter()
+        assert self._run(router, name="other") == (False, "")
         assert self.api.last_write_failure == "script not found"
-        self.api._connection.rawCmd.assert_not_called()
+        assert router.sent == []
 
     def test_disconnected(self):
         self.api._connected = False
         self.api._connection_epoch = time()
-        assert self.api.run_script_output("my script") == (False, "")
+        assert self._run(_ScriptRouter()) == (False, "")
         assert self.api.last_write_failure == "not connected"
 
     def test_refused_run_keeps_the_session(self):
-        self.api._connection.rawCmd.side_effect = TrapError("not enough permissions (9)")
-        assert self.api.run_script_output("my script") == (False, "")
+        router = _ScriptRouter()
+        router.raise_on_execute = TrapError("not enough permissions (9)")
+        assert self._run(router) == (False, "")
         assert self.api.last_write_failure == "refused"
         assert self.api.connected() is True
 
-    def test_broken_link_disconnects(self):
-        self.api._connection.rawCmd.side_effect = OSError("timed out")
-        assert self.api.run_script_output("my script") == (False, "")
+    def test_broken_link_while_waiting_disconnects(self):
+        router = _ScriptRouter()
+        router.raise_on_environment = OSError("timed out")
+        assert self._run(router) == (False, "")
         assert self.api.last_write_failure == "connection lost"
         assert self.api.connected() is False

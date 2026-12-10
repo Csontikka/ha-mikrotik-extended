@@ -382,7 +382,7 @@ def raise_write_failed(coordinator, target: str) -> None:
     reason = getattr(coordinator.api, "last_write_failure", None)
     if reason == "refused":
         key = "write_refused"
-    elif reason in ("connection lost", "script error"):
+    elif reason in ("connection lost", "script error", "timed out"):
         key = "write_unconfirmed"
     else:
         key = "write_failed"
