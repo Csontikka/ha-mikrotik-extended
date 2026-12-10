@@ -1899,6 +1899,16 @@ class TestRunScriptOutput:
     @pytest.mark.parametrize("value", [True, 7, "no mark"])
     def test_a_stored_value_without_the_first_mark_is_not_a_success(self, value):
         assert self._run(_ScriptRouter(value=value)) == (False, "")
+        assert self.api.last_write_failure == "timed out"
+        assert self.api.connected() is True
+
+    def test_a_refused_question_about_the_running_script_is_not_a_refusal(self):
+        """The script is running by then, so the outcome is unconfirmed and the job is stopped."""
+        router = _ScriptRouter()
+        router.raise_on_environment = TrapError("not enough permissions (9)")
+        assert self._run(router) == (False, "")
+        assert self.api.last_write_failure == "timed out"
+        assert ("job", "*A1") in router.removed
         assert self.api.connected() is True
 
     def test_script_not_found_sends_nothing(self):

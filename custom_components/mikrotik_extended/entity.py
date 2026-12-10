@@ -366,7 +366,7 @@ _MikrotikCoordinatorT = TypeVar(
 # ---------------------------
 #   MikrotikEntity
 # ---------------------------
-def raise_write_failed(coordinator, target: str) -> None:
+def raise_write_failed(coordinator, target: str, reason: str | None = None) -> None:
     """A write returned False: tell the user, not just the log.
 
     A service call that silently reports success while the router kept its
@@ -379,7 +379,7 @@ def raise_write_failed(coordinator, target: str) -> None:
     through". Either way the details are already in the log, where they
     happened.
     """
-    reason = getattr(coordinator.api, "last_write_failure", None)
+    reason = reason or getattr(coordinator.api, "last_write_failure", None)
     if reason == "refused":
         key = "write_refused"
     elif reason in ("connection lost", "script error", "timed out"):

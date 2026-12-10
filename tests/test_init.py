@@ -1154,6 +1154,25 @@ async def test_run_script_failure_without_a_response_fails_the_call(hass):
     assert err.value.translation_key == "write_failed"
 
 
+async def test_run_script_reports_the_reason_it_had_before_the_refresh(hass):
+    """The refresh writes to the router too, and a write clears the reason."""
+    await async_setup(hass, {})
+    coord = _script_router(hass, "10.0.0.1", (False, ""), "timed out")
+
+    async def refresh():
+        coord.api.last_write_failure = None
+
+    coord.async_request_refresh = AsyncMock(side_effect=refresh)
+
+    answer = await hass.services.async_call(DOMAIN, "run_script", {"name": "slow"}, blocking=True, return_response=True)
+    assert answer["result"]["10.0.0.1"]["reason"] == "timed out"
+
+    coord.api.last_write_failure = "timed out"
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "run_script", {"name": "slow"}, blocking=True)
+    assert err.value.translation_key == "write_unconfirmed"
+
+
 async def test_run_script_host_filter_and_unknown_host(hass):
     await async_setup(hass, {})
     first = _script_router(hass, "10.0.0.1", (True, ""))

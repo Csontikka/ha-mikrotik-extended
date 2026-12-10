@@ -260,15 +260,17 @@ def _make_run_script(hass: HomeAssistant):
         for _entry, entry_data, router_host in _iter_runtime_entries(hass, host_filter):
             coordinator = entry_data.data_coordinator
             success, output = await hass.async_add_executor_job(coordinator.api.run_script_output, name, timeout)
+            # Read before anything else writes to the router: the refresh
+            # below can, and each write starts by clearing the reason.
+            reason = coordinator.api.last_write_failure
             # The router sends text as single bytes; read it the way the
             # names and comments of the router are read.
             results[router_host] = {"success": success, "output": coordinator._decode_text(output)}
+            if not success:
+                results[router_host]["reason"] = reason or "unknown"
+                failed_on = failed_on or (coordinator, reason)
             # A script that stopped half way may have changed something too.
             await coordinator.async_request_refresh()
-            if success:
-                continue
-            results[router_host]["reason"] = coordinator.api.last_write_failure or "unknown"
-            failed_on = failed_on or coordinator
 
         if not results:
             raise ServiceValidationError(
@@ -281,7 +283,8 @@ def _make_run_script(hass: HomeAssistant):
             # stopped half way is part of it.
             return {"result": results}
         if failed_on is not None:
-            raise_write_failed(failed_on, f"script {name}")
+            coordinator, reason = failed_on
+            raise_write_failed(coordinator, f"script {name}", reason)
         return None
 
     return async_run_script

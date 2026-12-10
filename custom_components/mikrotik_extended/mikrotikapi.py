@@ -772,29 +772,51 @@ class MikrotikAPI:
                 reply = tuple(self._connection.rawCmd("/execute", f"=script={command}"))
                 job = reply[0].get("ret") if reply else None
 
-            what = f"did not answer while script {name} was running"
-            output = None
-            deadline = time() + timeout
-            while output is None and time() < deadline:
-                sleep(SCRIPT_OUTPUT_POLL)
-                output = self._take_script_output(variable)
-
-            if output is None:
-                # Stopped, as a script started by the button is when its
-                # command is given up, so nothing is left running unseen.
-                with self.lock:
-                    if job:
-                        with contextlib.suppress(TrapError, MultiTrapError):
-                            tuple(self._connection.path("/system/script/job")("remove", **{".id": job}))
-                output = self._take_script_output(variable)
         except Exception as e:
             self._write_failed("run_script_output", what, e)
             return False, ""
 
-        output = str(output) if output is not None else ""
+        # From here on the script is running, so nothing that goes wrong is a
+        # refusal any more: the outcome is the output or it is not known.
+        output = None
+        try:
+            try:
+                deadline = time() + timeout
+                while output is None and time() < deadline:
+                    sleep(SCRIPT_OUTPUT_POLL)
+                    output = self._take_script_output(variable)
+            except (TrapError, MultiTrapError) as e:
+                _LOGGER.warning("Mikrotik %s refused a question about the running script %s: %s", self._host, name, e)
+            if output is None:
+                # Stopped, as a script started by the button is when its
+                # command is given up, so nothing is left running unseen.
+                # The script may have ended in this very moment, so the
+                # variable is looked for once more.
+                with contextlib.suppress(TrapError, MultiTrapError):
+                    if job:
+                        with self.lock:
+                            tuple(self._connection.path("/system/script/job")("remove", **{".id": job}))
+                    output = self._take_script_output(variable)
+        except Exception as e:
+            # The link is gone, and with it the means to stop the job or to
+            # remove the variable; both are left to the router.
+            self._write_failed("run_script_output", f"did not answer while script {name} was running", e)
+            return False, ""
+
+        if output is None:
+            self.last_write_failure = "timed out"
+            _LOGGER.warning(
+                "Mikrotik %s script %s gave no output in %s seconds%s",
+                self._host,
+                name,
+                timeout,
+                " and was stopped" if job else "; the router named no job, so it could not be stopped",
+            )
+            return False, ""
+        output = str(output)
         if not output.startswith(begin):
             self.last_write_failure = "timed out"
-            _LOGGER.warning("Mikrotik %s script %s was not done in %s seconds and was stopped", self._host, name, timeout)
+            _LOGGER.warning("Mikrotik %s script %s left an output that is not that of this run", self._host, name)
             return False, ""
         output = output[len(begin) :]
         failed = mark in output
