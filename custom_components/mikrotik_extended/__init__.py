@@ -144,9 +144,10 @@ async def _require_admin(hass: HomeAssistant, call) -> None:
     """Turn the call away unless an administrator made it, or nobody did.
 
     The rule Home Assistant applies to its own admin services: a call with no
-    user behind it comes from an automation or a script, which only an
-    administrator can write, and passes. The helper that registers such a
-    service drops whatever the service returns, in every version supported
+    user behind it passes. An automation runs that way, and only an
+    administrator can write one. A Home Assistant script carries the user
+    who started it, and is checked like that user. The helper that registers
+    such a service drops whatever the service returns, in every version supported
     here, so a service that answers has to check by itself.
     """
     if not call.context.user_id:

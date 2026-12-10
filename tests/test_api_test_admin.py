@@ -63,7 +63,7 @@ async def test_a_user_nobody_knows_is_turned_away(hass):
 
 
 async def test_a_call_without_a_user_still_works(hass):
-    """An automation or a script runs without a user, and Home Assistant trusts it."""
+    """An automation runs without a user, and Home Assistant trusts it."""
     coordinator = await _setup(hass)
     response = await _call(hass, Context())
     assert response["result"][HOST]["total_returned"] == 2
