@@ -3,6 +3,7 @@
 import contextlib
 import logging
 import re
+import secrets
 import ssl
 from threading import Lock
 from time import sleep, time
@@ -707,6 +708,64 @@ class MikrotikAPI:
                 return False
 
         return True
+
+    # ---------------------------
+    #   run_script_output
+    # ---------------------------
+    def run_script_output(self, name) -> tuple[bool, str]:
+        """Run a script as a job of its own and return what it printed.
+
+        ``run_script`` starts the script inside the API command, where a
+        command of the script that reports progress, ``/tool/fetch`` for one,
+        answers the API instead of the script, and the script gets nothing
+        back from it. Started through ``/execute`` the script runs the way it
+        does from a terminal, and ``as-string`` waits for it and hands back
+        its output.
+
+        A script that fails does not raise a trap this way, so the run is
+        wrapped and prints a mark of its own when the script stops on an
+        error. The mark is random, so no script prints it by chance.
+        """
+        entry_found = None
+        if self._write_blocked():
+            return False, ""
+
+        what = "refused listing /system/script"
+        with self.lock:
+            try:
+                _LOGGER.debug("API query: %s", "/system/script")
+                response = self._connection.path("/system/script")
+                if not response:
+                    self.last_write_failure = "no answer"
+                    return False, ""
+
+                for tmp in response:
+                    if tmp.get("name") == name:
+                        entry_found = tmp[".id"]
+
+                if not entry_found:
+                    self.last_write_failure = "script not found"
+                    _LOGGER.error("Mikrotik %s Script %s not found", self._host, name)
+                    return False, ""
+
+                # The script is addressed by its id, so its name never becomes
+                # part of the command line.
+                what = f"refused running script {name}"
+                mark = f"script-failed-{secrets.token_hex(8)}"
+                command = f':do {{ /system script run {entry_found} }} on-error={{ :put "{mark}" }}'
+                reply = tuple(self._connection.rawCmd("/execute", f"=script={command}", "=as-string="))
+            except Exception as e:
+                self._write_failed("run_script_output", what, e)
+                return False, ""
+
+        output = str(reply[0].get("ret", "")) if reply else ""
+        failed = mark in output
+        output = output.replace(mark, "").replace("\r\n", "\n").strip("\n")
+        if failed:
+            self.last_write_failure = "script error"
+            _LOGGER.warning("Mikrotik %s script %s stopped on an error. The reason is in the log of the router.", self._host, name)
+            return False, output
+        return True, output
 
     # ---------------------------
     #   set_env_variable

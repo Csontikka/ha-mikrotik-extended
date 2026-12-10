@@ -3,6 +3,8 @@
 from time import time
 from unittest.mock import MagicMock, patch
 
+from librouteros.exceptions import TrapError
+
 from custom_components.mikrotik_extended.mikrotikapi import MikrotikAPI
 
 
@@ -1772,3 +1774,72 @@ class TestArpPingStaleHandle:
         api._connection.path.return_value = MagicMock(side_effect=OSError("reset"))
         assert api.arp_ping("192.168.88.10", "ether1") is False
         assert api.connected() is False
+
+
+class TestRunScriptOutput:
+    """run_script_output: the script as a job of its own, with its output."""
+
+    def setup_method(self):
+        self.api = MikrotikAPI("192.168.88.1", "admin", "pass")
+        self.api._connected = True
+        self.api._connection = MagicMock()
+        mock_path = MagicMock()
+        mock_path.__iter__ = MagicMock(side_effect=lambda: iter([{".id": "*1"}, {".id": "*5", "name": "my script"}]))
+        self.api._connection.path.return_value = mock_path
+
+    def _sent(self):
+        return self.api._connection.rawCmd.call_args.args
+
+    def test_output_is_returned_with_plain_line_ends(self):
+        self.api._connection.rawCmd.return_value = iter([{"ret": "line one\r\nline two"}])
+        assert self.api.run_script_output("my script") == (True, "line one\nline two")
+        command, script, flag = self._sent()
+        assert command == "/execute"
+        assert flag == "=as-string="
+        # addressed by id, the name is not part of the command line
+        assert "/system script run *5 " in script
+        assert "my script" not in script
+
+    def test_script_that_stops_on_an_error_is_a_failure_with_its_output(self, caplog):
+        def answer(_command, script, _flag):
+            mark = script.split(':put "')[1].split('"')[0]
+            return iter([{"ret": f"before\r\n{mark}"}])
+
+        self.api._connection.rawCmd.side_effect = answer
+        assert self.api.run_script_output("my script") == (False, "before")
+        assert self.api.last_write_failure == "script error"
+        assert self.api.connected() is True
+
+    def test_the_mark_differs_between_runs(self):
+        self.api._connection.rawCmd.side_effect = lambda *_a: iter([{"ret": ""}])
+        self.api.run_script_output("my script")
+        first = self._sent()[1]
+        self.api.run_script_output("my script")
+        assert self._sent()[1] != first
+
+    def test_script_without_output(self):
+        self.api._connection.rawCmd.return_value = iter([])
+        assert self.api.run_script_output("my script") == (True, "")
+
+    def test_script_not_found_sends_nothing(self):
+        assert self.api.run_script_output("other") == (False, "")
+        assert self.api.last_write_failure == "script not found"
+        self.api._connection.rawCmd.assert_not_called()
+
+    def test_disconnected(self):
+        self.api._connected = False
+        self.api._connection_epoch = time()
+        assert self.api.run_script_output("my script") == (False, "")
+        assert self.api.last_write_failure == "not connected"
+
+    def test_refused_run_keeps_the_session(self):
+        self.api._connection.rawCmd.side_effect = TrapError("not enough permissions (9)")
+        assert self.api.run_script_output("my script") == (False, "")
+        assert self.api.last_write_failure == "refused"
+        assert self.api.connected() is True
+
+    def test_broken_link_disconnects(self):
+        self.api._connection.rawCmd.side_effect = OSError("timed out")
+        assert self.api.run_script_output("my script") == (False, "")
+        assert self.api.last_write_failure == "connection lost"
+        assert self.api.connected() is False
