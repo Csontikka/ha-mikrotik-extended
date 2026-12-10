@@ -251,6 +251,9 @@ def _make_run_script(hass: HomeAssistant):
         starts it as a job of its own, the way a terminal does, which is what
         a script that reads the answer of /tool/fetch needs.
         """
+        # It runs any script of the router and reads what it prints, so it is
+        # for administrators only.
+        await _require_admin(hass, call)
         name = call.data["name"]
         host_filter = call.data.get("host")
         timeout = call.data["timeout"]
