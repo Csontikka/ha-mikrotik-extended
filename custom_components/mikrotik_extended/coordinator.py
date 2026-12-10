@@ -154,6 +154,10 @@ def _package_enabled(packages: dict, name: str) -> bool:
 # the order they are looked for. A container between two states carries the
 # flag of the transition only, and one whose image is still being fetched
 # carries "downloading/extracting" (all read live on RouterOS 7.25.3).
+# The NAT rules that get a switch. The rules that every router has, such as
+# masquerade, are left out.
+_NAT_SWITCH_ACTIONS = ("dst-nat", "redirect", "socksify")
+
 _CONTAINER_STATE_FLAGS = (
     ("stopped", "stopped"),
     ("downloading/extracting", "extracting"),
@@ -2649,10 +2653,19 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
                     {"key": "dst-port"},
                 ],
             ],
-            only=[{"key": "action", "value": "dst-nat"}],
+            only=[{"key": "action", "value": _NAT_SWITCH_ACTIONS}],
             prune_stale=True,
             stale_counters=self._get_stale_counters("nat"),
         )
+
+        # A dst-nat rule keeps the name it always had. The other actions carry
+        # theirs in the name, so a redirect of a port reads apart from a
+        # dst-nat of the same port.
+        for vals in self.ds["nat"].values():
+            action = vals.get("action", "dst-nat")
+            name = str(vals.get("name", ""))
+            if action != "dst-nat" and not name.startswith(f"{action},"):
+                vals["name"] = f"{action},{name}"
 
         # Handle duplicate NAT entries - suffix uniq-id with RouterOS ID to keep all rules
         for uid in self.ds["nat"]:

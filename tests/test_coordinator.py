@@ -2081,6 +2081,26 @@ class TestFirewallRules:
 
         assert coord.ds[store]["*1"] == rule
 
+    def test_get_nat_keeps_the_rules_a_user_switches(self, hass):
+        """dst-nat, redirect and socksify get a switch; masquerade and src-nat do not."""
+        coord = _make_coordinator(hass)
+        coord.api.query.return_value = [
+            {".id": "*1", "chain": "dstnat", "action": "dst-nat", "protocol": "tcp", "dst-port": "443", "to-addresses": "10.0.0.5"},
+            {".id": "*2", "chain": "dstnat", "action": "redirect", "protocol": "udp", "dst-port": "53", "to-ports": "5353"},
+            {".id": "*3", "chain": "dstnat", "action": "socksify", "protocol": "tcp", "dst-port": "8081"},
+            {".id": "*4", "chain": "srcnat", "action": "masquerade"},
+            {".id": "*5", "chain": "srcnat", "action": "src-nat", "to-addresses": "192.0.2.1"},
+        ]
+        coord.get_nat()
+        coord.get_nat()
+
+        assert {uid: rule["name"] for uid, rule in coord.ds["nat"].items()} == {
+            "*1": "tcp:443",
+            "*2": "redirect,udp:53",
+            "*3": "socksify,tcp:8081",
+        }
+        assert len({rule["uniq-id"] for rule in coord.ds["nat"].values()}) == 3
+
     def test_filter_rule_without_a_disabled_flag_is_enabled(self, hass):
         """RouterOS can leave "disabled" out of the reply for an enabled rule."""
         coord = _make_coordinator(hass)
