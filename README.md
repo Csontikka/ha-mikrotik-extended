@@ -113,14 +113,14 @@ Per-interface monitoring: link status (binary sensor), enable/disable (switch), 
 
 Monitor and control individual rules — each gets a switch entity:
 
-- NAT rules
+- NAT rules with the action `dst-nat`, `redirect` or `socksify`
 - Mangle rules
 - Filter rules
 - Raw rules
 - Routing rules
 - IPv6 firewall rules: filter, raw, NAT and mangle
 
-The IPv6 rules sit behind one option, **IPv6 firewall switches**, off by default. With it on, every rule of the four `/ipv6/firewall` menus gets a switch, on a device per menu (*IPv6 Filter*, *IPv6 Raw*, *IPv6 NAT*, *IPv6 Mangle*). A rule that shares its comment with an IPv4 rule, or with a rule in another IPv6 menu, is a separate entity. As with the IPv4 rules, a switch is named after the rule's comment, `jump` rules and the dynamic rules the router adds by itself get none, and editing a commented rule on the router keeps its entity. Unlike the IPv4 NAT switches, which exist for `dst-nat` rules, every IPv6 NAT rule gets one. The option costs four extra reads per poll; a router without IPv6 support simply has no such rules. An entry set up with the **Full** preset before this option existed keeps it off until the preset is chosen again.
+The IPv6 rules sit behind one option, **IPv6 firewall switches**, off by default. With it on, every rule of the four `/ipv6/firewall` menus gets a switch, on a device per menu (*IPv6 Filter*, *IPv6 Raw*, *IPv6 NAT*, *IPv6 Mangle*). A rule that shares its comment with an IPv4 rule, or with a rule in another IPv6 menu, is a separate entity. As with the IPv4 rules, a switch is named after the rule's comment, `jump` rules and the dynamic rules the router adds by itself get none, and editing a commented rule on the router keeps its entity. Unlike the IPv4 NAT switches, which exist for `dst-nat`, `redirect` and `socksify` rules, every IPv6 NAT rule gets one. The option costs four extra reads per poll; a router without IPv6 support simply has no such rules. An entry set up with the **Full** preset before this option existed keeps it off until the preset is chosen again.
 
 More information: [MikroTik Firewall documentation](https://help.mikrotik.com/docs/display/ROS/Firewall)
 
@@ -357,6 +357,19 @@ The file stays on the device: RouterOS does not expose file contents over its AP
             value: "{{ states('input_boolean.guest_network') }}"
         - delay: 3
         - action: mikrotik_extended.refresh_data
+  ```
+
+- **Run Script** (`mikrotik_extended.run_script`): run a script of the router and read what it printed. The script button starts a script inside the API command, where a command that reports progress, `/tool/fetch` for one, answers the API instead of the script, so `[/tool/fetch ... as-value]` gives the script nothing. This action starts the script as a job of its own, the way a terminal does, and waits for it. With "Return response" enabled it returns `success`, the `output` of the script and, on a failure, a `reason`; a script that stops on an error is a failure, and its reason is in the log of the router. Without a response the action fails when the script does. The connection to the router is busy while the script runs, so keep it to scripts that end within a few seconds.
+
+  **Parameters:** `name` (required), `host` (optional; name the router if you have several, the script is otherwise run on each of them).
+
+  ```yaml
+  action: mikrotik_extended.run_script
+  data:
+    name: "my-script"
+    host: "192.168.88.1"
+  response_variable: script
+  # script.result["192.168.88.1"].output
   ```
 
 - **Set Environment Variable** (`mikrotik_extended.set_environment`): create, update, or remove a RouterOS script environment variable. Environment variables are accessible from RouterOS scripts via `:global` and can be used to pass values between Home Assistant and router-side scripts.
