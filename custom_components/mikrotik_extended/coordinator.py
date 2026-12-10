@@ -104,7 +104,7 @@ from .const import (
     MIN_TRACK_HOSTS_INTERVAL,
 )
 from .encoding_repair import RAW_SUFFIX, collect_renames
-from .mikrotikapi import MikrotikAPI
+from .mikrotikapi import SCRIPT_OUTPUT_VARIABLE, MikrotikAPI
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -2672,6 +2672,14 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
             self.ds["nat"][uid]["comment"] = str(self.ds["nat"][uid]["comment"])
         self._decode_store("nat")
         _prefer_comment_uniq_id(self.ds["nat"], self._get_stale_counters("nat"))
+        # The comment alone is the reference of a dst-nat rule, and switches
+        # are registered under it. A rule of another action that shares the
+        # comment must not collide with it, so its reference names the action.
+        for uid, vals in self.ds["nat"].items():
+            action = vals.get("action", "dst-nat")
+            comment = str(vals.get("comment", "")).strip()
+            if action != "dst-nat" and comment and uid not in self._get_stale_counters("nat"):
+                vals["uniq-id"] = f"{action},{comment}"
 
         for tmp_name in self._number_identical_rules("nat"):
             if tmp_name not in self.nat_removed:
@@ -4040,9 +4048,14 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
     # ---------------------------
     def get_environment(self) -> None:
         """Get list of all environment variables from Mikrotik"""
+        rows = self.api.query("/system/script/environment")
+        if rows:
+            # The output of a script run passes through a variable for a
+            # moment; it is not one of the user's and gets no sensor.
+            rows = [row for row in rows if not str(row.get("name", "")).startswith(SCRIPT_OUTPUT_VARIABLE)]
         self.ds["environment"] = parse_api(
             data=self.ds["environment"],
-            source=self.api.query("/system/script/environment"),
+            source=rows,
             key="name",
             vals=[
                 {"name": "name"},

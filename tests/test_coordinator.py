@@ -2101,6 +2101,34 @@ class TestFirewallRules:
         }
         assert len({rule["uniq-id"] for rule in coord.ds["nat"].values()}) == 3
 
+    def test_get_nat_dst_nat_keeps_its_reference_next_to_a_rule_with_the_same_comment(self, hass):
+        """A redirect or socksify rule that shares a comment must not renumber the dst-nat switch."""
+        coord = _make_coordinator(hass)
+        dst_nat = {".id": "*1", "chain": "dstnat", "action": "dst-nat", "protocol": "udp", "dst-port": "53", "to-addresses": "10.0.0.5", "comment": "DNS"}
+        coord.api.query.return_value = [dst_nat]
+        coord.get_nat()
+        assert coord.ds["nat"]["*1"]["uniq-id"] == "DNS"
+
+        coord.api.query.return_value = [
+            dst_nat,
+            {".id": "*2", "chain": "dstnat", "action": "redirect", "protocol": "tcp", "dst-port": "53", "comment": "DNS"},
+            {".id": "*3", "chain": "dstnat", "action": "socksify", "protocol": "tcp", "dst-port": "53", "comment": "DNS"},
+        ]
+        coord.get_nat()
+        coord.get_nat()
+
+        assert {uid: rule["uniq-id"] for uid, rule in coord.ds["nat"].items()} == {"*1": "DNS", "*2": "redirect,DNS", "*3": "socksify,DNS"}
+        assert coord._rule_numbers.get("nat", {}) == {}
+
+    def test_get_environment_leaves_out_the_variable_of_a_script_run(self, hass):
+        coord = _make_coordinator(hass)
+        coord.api.query.return_value = [
+            {"name": "myVar", "value": "1"},
+            {"name": "haScriptOutput0123456789abcdef", "value": "script-output-0123456789abcdefhello"},
+        ]
+        coord.get_environment()
+        assert list(coord.ds["environment"]) == ["myVar"]
+
     def test_filter_rule_without_a_disabled_flag_is_enabled(self, hass):
         """RouterOS can leave "disabled" out of the reply for an enabled rule."""
         coord = _make_coordinator(hass)
