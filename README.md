@@ -545,6 +545,8 @@ automation:
 
 ## Installation
 
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Csontikka&repository=ha-mikrotik-extended&category=integration)
+
 This integration is available in the [HACS](https://hacs.xyz/) default store.
 
 1. Open **HACS** in Home Assistant
