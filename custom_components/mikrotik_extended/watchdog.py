@@ -27,7 +27,9 @@ CHECK_EVERY = timedelta(seconds=60)
 # sooner than the floor: a cycle over a slow link may take minutes.
 OVERDUE_INTERVALS = 3
 OVERDUE_FLOOR = 300
-RUNNING_FLOOR = 900
+# The host tracking cycle pings its hosts one after the other, which takes
+# long with a few hundred of them on a slow link.
+RUNNING_FLOOR = 1800
 
 IDLE = "idle"
 RUNNING = "running"
@@ -47,7 +49,9 @@ def update_is_due(coordinator) -> bool:
     entry = coordinator.config_entry
     if entry is not None and entry.pref_disable_polling:
         return False
-    if not getattr(coordinator, "_listeners", True):
+    # Should Home Assistant ever rename this, nothing is taken to listen and
+    # the watchdog stays quiet, which is the safe way to be wrong.
+    if not getattr(coordinator, "_listeners", None):
         return False
     return not isinstance(coordinator.last_exception, ConfigEntryAuthFailed)
 
@@ -75,9 +79,10 @@ async def async_check(hass: HomeAssistant, coordinators: dict, now: float | None
     """Look at each coordinator once; report a stop and restart what can be restarted."""
     if not hass.is_running:
         return
-    now = monotonic() if now is None else now
     for what, coordinator in coordinators.items():
-        found = stalled(coordinator, now)
+        # Read per coordinator: starting an update for the one before may
+        # have taken a while.
+        found = stalled(coordinator, monotonic() if now is None else now)
         if found is None:
             coordinator.stall_seen = False
             coordinator.stall_reported = False

@@ -51,8 +51,8 @@ class TestStalled:
 
     def test_a_running_cycle_is_given_longer(self):
         running = _coordinator(started=1001.0)
-        assert stalled(running, 1001.0 + 899) is None
-        assert stalled(running, 1001.0 + 901) == (RUNNING, 901)
+        assert stalled(running, 1001.0 + 1799) is None
+        assert stalled(running, 1001.0 + 1801) == (RUNNING, 1801)
 
     @pytest.mark.parametrize(
         "change",
@@ -112,9 +112,9 @@ class TestCheck:
     async def test_a_cycle_that_does_not_end_is_logged_and_left_alone(self, hass, caplog):
         coordinator = _coordinator(started=1001.0)
         with caplog.at_level(logging.WARNING):
-            await async_check(hass, {"host tracking": coordinator}, 1001.0 + 1140)
-            await async_check(hass, {"host tracking": coordinator}, 1001.0 + 1200)
-            await async_check(hass, {"host tracking": coordinator}, 1001.0 + 1260)
+            await async_check(hass, {"host tracking": coordinator}, 1001.0 + 2340)
+            await async_check(hass, {"host tracking": coordinator}, 1001.0 + 2400)
+            await async_check(hass, {"host tracking": coordinator}, 1001.0 + 2460)
         lines = [r.getMessage() for r in caplog.records if "has been running for" in r.getMessage()]
         assert len(lines) == 1 and "host tracking update" in lines[0]
         coordinator.async_request_refresh.assert_not_awaited()
