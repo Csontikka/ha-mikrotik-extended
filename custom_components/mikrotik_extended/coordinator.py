@@ -525,6 +525,9 @@ class MikrotikTrackerCoordinator(DataUpdateCoordinator[None]):
             update_interval=min(tracker_interval(config_entry), timedelta(seconds=DEFAULT_TRACK_HOSTS_INTERVAL)),
         )
         self.configured_interval = tracker_interval(config_entry)
+        self.cycle_started = 0.0
+        self.cycle_finished = monotonic()
+        self.stall_reported = False
         self.name = config_entry.data[CONF_NAME]
         self.host = config_entry.data[CONF_HOST]
 
@@ -591,6 +594,14 @@ class MikrotikTrackerCoordinator(DataUpdateCoordinator[None]):
         )
 
     async def _async_update_data(self):
+        """Run one cycle and note when it began and ended, for the watchdog."""
+        self.cycle_started = monotonic()
+        try:
+            return await self._async_run_cycle()
+        finally:
+            self.cycle_finished = monotonic()
+
+    async def _async_run_cycle(self):
         """Trigger update by timer"""
         if not self.coordinator.option_track_network_hosts:
             return
@@ -942,6 +953,9 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
         )
         self.name = config_entry.data[CONF_NAME]
         self.host = config_entry.data[CONF_HOST]
+        self.cycle_started = 0.0
+        self.cycle_finished = monotonic()
+        self.stall_reported = False
         # Registry id of the router Core device, set by register_core_device
         # at setup. Every other device of this entry points at it.
         self.core_device_id: str | None = None
@@ -1693,6 +1707,14 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
     #   _async_update_data
     # ---------------------------
     async def _async_update_data(self):
+        """Run one cycle and note when it began and ended, for the watchdog."""
+        self.cycle_started = monotonic()
+        try:
+            return await self._async_run_cycle()
+        finally:
+            self.cycle_finished = monotonic()
+
+    async def _async_run_cycle(self):
         """Update Mikrotik data"""
         _cycle_start = datetime.now()
         _LOGGER.debug("Mikrotik %s starting data update cycle", self.host)
