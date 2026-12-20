@@ -33,26 +33,38 @@ IDLE = "idle"
 RUNNING = "running"
 
 
+def update_is_due(coordinator) -> bool:
+    """Whether Home Assistant keeps a timer for this coordinator at all.
+
+    It keeps none while polling is turned off, while nothing listens, and
+    after the router refused the login, when it waits for new credentials.
+    The time without an update does not count then: the timer is only set
+    again when the first listener arrives, one interval later, and a check
+    in between must not take the silence before it for a stop.
+    """
+    if coordinator.update_interval is None:
+        return False
+    entry = coordinator.config_entry
+    if entry is not None and entry.pref_disable_polling:
+        return False
+    if not getattr(coordinator, "_listeners", True):
+        return False
+    return not isinstance(coordinator.last_exception, ConfigEntryAuthFailed)
+
+
 def stalled(coordinator, now: float) -> tuple[str, float] | None:
     """Tell whether the updates of ``coordinator`` have stopped, and for how long.
 
-    Returns None while all is well, or when no update is due at all: polling
-    is turned off, nothing listens, or the router refused the login and
-    Home Assistant is waiting for new credentials.
+    Returns None while all is well. While no update is due at all, the time
+    is counted from now: see ``update_is_due``.
     """
+    if not update_is_due(coordinator):
+        coordinator.cycle_finished = max(coordinator.cycle_finished, now)
+        return None
     interval = coordinator.update_interval
-    if interval is None:
-        return None
-    entry = coordinator.config_entry
-    if entry is not None and entry.pref_disable_polling:
-        return None
-    if not getattr(coordinator, "_listeners", True):
-        return None
-    if isinstance(coordinator.last_exception, ConfigEntryAuthFailed):
-        return None
 
     limit = max(OVERDUE_INTERVALS * interval.total_seconds(), OVERDUE_FLOOR)
-    if coordinator.cycle_started > coordinator.cycle_finished:
+    if coordinator.cycles_running > 0:
         age = now - coordinator.cycle_started
         return (RUNNING, age) if age > max(limit, RUNNING_FLOOR) else None
     age = now - coordinator.cycle_finished
@@ -67,7 +79,13 @@ async def async_check(hass: HomeAssistant, coordinators: dict, now: float | None
     for what, coordinator in coordinators.items():
         found = stalled(coordinator, now)
         if found is None:
+            coordinator.stall_seen = False
             coordinator.stall_reported = False
+            continue
+        if not coordinator.stall_seen:
+            # A timer that is merely late, after the event loop was held up,
+            # fires before the next look. Only a stop seen twice is one.
+            coordinator.stall_seen = True
             continue
         state, age = found
         minutes = int(age // 60)

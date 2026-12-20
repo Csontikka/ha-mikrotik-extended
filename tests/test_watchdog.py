@@ -15,6 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.mikrotik_extended import watchdog
 from custom_components.mikrotik_extended.const import DOMAIN
+from custom_components.mikrotik_extended.cycle import cycle, start_stamps
 from custom_components.mikrotik_extended.watchdog import IDLE, RUNNING, async_check, stalled
 
 
@@ -27,6 +28,8 @@ def _coordinator(interval=30, started=0.0, finished=1000.0, **more):
         "cycle_started": started,
         "cycle_finished": finished,
         "stall_reported": False,
+        "stall_seen": False,
+        "cycles_running": 1 if started > finished else 0,
         "host": "192.0.2.1",
         "async_request_refresh": AsyncMock(),
     }
@@ -61,13 +64,44 @@ class TestStalled:
         ],
     )
     def test_no_update_is_due(self, change):
-        assert stalled(_coordinator(**change), 1000.0 + 100000) is None
+        coordinator = _coordinator(**change)
+        assert stalled(coordinator, 1000.0 + 100000) is None
+        # and that time is not held against it once an update is due again
+        for name, value in vars(_coordinator()).items():
+            if name in change:
+                setattr(coordinator, name, value)
+        assert stalled(coordinator, 1000.0 + 100000 + 299) is None
+        assert stalled(coordinator, 1000.0 + 100000 + 301) == (IDLE, 301)
+
+    def test_overlapping_cycles_count_as_running_until_the_last_ends(self):
+        coordinator = SimpleNamespace()
+        start_stamps(coordinator)
+        with cycle(coordinator):
+            first_start = coordinator.cycle_started
+            with cycle(coordinator):
+                assert coordinator.cycles_running == 2
+                assert coordinator.cycle_started == first_start
+            assert coordinator.cycles_running == 1
+            assert coordinator.cycle_finished >= first_start
+        assert coordinator.cycles_running == 0
+
+    def test_a_cancelled_cycle_is_counted_out(self):
+        import asyncio
+
+        coordinator = SimpleNamespace()
+        start_stamps(coordinator)
+        with pytest.raises(asyncio.CancelledError), cycle(coordinator):
+            raise asyncio.CancelledError
+        assert coordinator.cycles_running == 0
 
 
 class TestCheck:
     async def test_a_stop_is_logged_once_and_an_update_started_each_time(self, hass, caplog):
         coordinator = _coordinator()
         with caplog.at_level(logging.WARNING):
+            await async_check(hass, {"data": coordinator}, 1000.0 + 540)
+            assert not caplog.records
+            coordinator.async_request_refresh.assert_not_awaited()
             await async_check(hass, {"data": coordinator}, 1000.0 + 600)
             await async_check(hass, {"data": coordinator}, 1000.0 + 660)
         lines = [r.getMessage() for r in caplog.records if "no data update has run" in r.getMessage()]
@@ -78,6 +112,7 @@ class TestCheck:
     async def test_a_cycle_that_does_not_end_is_logged_and_left_alone(self, hass, caplog):
         coordinator = _coordinator(started=1001.0)
         with caplog.at_level(logging.WARNING):
+            await async_check(hass, {"host tracking": coordinator}, 1001.0 + 1140)
             await async_check(hass, {"host tracking": coordinator}, 1001.0 + 1200)
             await async_check(hass, {"host tracking": coordinator}, 1001.0 + 1260)
         lines = [r.getMessage() for r in caplog.records if "has been running for" in r.getMessage()]
@@ -87,10 +122,12 @@ class TestCheck:
     async def test_a_healthy_coordinator_is_left_alone_and_a_new_stop_is_reported_again(self, hass, caplog):
         coordinator = _coordinator()
         with caplog.at_level(logging.WARNING):
+            await async_check(hass, {"data": coordinator}, 1000.0 + 540)
             await async_check(hass, {"data": coordinator}, 1000.0 + 600)
             coordinator.cycle_finished = 2000.0
             await async_check(hass, {"data": coordinator}, 2000.0 + 10)
-            assert coordinator.stall_reported is False
+            assert coordinator.stall_reported is False and coordinator.stall_seen is False
+            await async_check(hass, {"data": coordinator}, 2000.0 + 540)
             await async_check(hass, {"data": coordinator}, 2000.0 + 600)
         assert sum("no data update has run" in r.getMessage() for r in caplog.records) == 2
         assert coordinator.async_request_refresh.await_count == 2
@@ -98,6 +135,7 @@ class TestCheck:
     async def test_one_failing_start_does_not_stop_the_check_of_the_next(self, hass, caplog):
         first = _coordinator(async_request_refresh=AsyncMock(side_effect=RuntimeError("boom")))
         second = _coordinator()
+        await async_check(hass, {"data": first, "host tracking": second}, 1000.0 + 540)
         await async_check(hass, {"data": first, "host tracking": second}, 1000.0 + 600)
         second.async_request_refresh.assert_awaited_once()
         assert "could not be started" in caplog.text
@@ -105,6 +143,7 @@ class TestCheck:
     async def test_nothing_is_done_while_home_assistant_is_not_running(self, hass):
         coordinator = _coordinator()
         hass.set_state(hass.state.__class__.stopping)
+        await async_check(hass, {"data": coordinator}, 1000.0 + 540)
         await async_check(hass, {"data": coordinator}, 1000.0 + 600)
         coordinator.async_request_refresh.assert_not_awaited()
 
@@ -116,15 +155,12 @@ class _Chain(DataUpdateCoordinator):
         super().__init__(hass, logging.getLogger(__name__), config_entry=entry, name="chain", update_interval=timedelta(seconds=30))
         self.host = "192.0.2.1"
         self.cycles = 0
-        self.cycle_started = 0.0
-        self.cycle_finished = monotonic()
-        self.stall_reported = False
+        start_stamps(self)
 
     async def _async_update_data(self):
-        self.cycle_started = monotonic()
-        self.cycles += 1
-        self.cycle_finished = monotonic()
-        return {}
+        with cycle(self):
+            self.cycles += 1
+            return {}
 
 
 async def test_a_broken_timer_chain_is_set_going_again(hass, caplog):
@@ -141,12 +177,36 @@ async def test_a_broken_timer_chain_is_set_going_again(hass, caplog):
     assert coordinator.cycles == 0
 
     with caplog.at_level(logging.WARNING):
+        await async_check(hass, {"data": coordinator}, monotonic() + 540)
+        assert coordinator.cycles == 0
         await async_check(hass, {"data": coordinator}, monotonic() + 600)
     await hass.async_block_till_done()
 
     assert coordinator.cycles == 1
     assert coordinator._unsub_refresh is not None
     assert "no data update has run" in caplog.text
+    remove()
+    await coordinator.async_shutdown()
+
+
+async def test_a_first_listener_after_a_long_time_without_one_is_no_stop(hass, caplog):
+    """No timer is kept while nothing listens; the silence of that time is not a stop."""
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    coordinator = _Chain(hass, entry)
+    later = monotonic() + 7200
+    await async_check(hass, {"host tracking": coordinator}, later - 60)
+    await async_check(hass, {"host tracking": coordinator}, later)
+
+    remove = coordinator.async_add_listener(MagicMock())
+    assert coordinator._unsub_refresh is not None
+    with caplog.at_level(logging.WARNING):
+        await async_check(hass, {"host tracking": coordinator}, later + 20)
+        await async_check(hass, {"host tracking": coordinator}, later + 80)
+    await hass.async_block_till_done()
+
+    assert coordinator.cycles == 0
+    assert "update has run" not in caplog.text
     remove()
     await coordinator.async_shutdown()
 
@@ -161,6 +221,7 @@ async def test_the_coordinators_keep_the_stamps_the_watchdog_reads(hass):
         with pytest.raises(RuntimeError):
             await cls._async_update_data(coordinator)
         assert before <= coordinator.cycle_started <= coordinator.cycle_finished
+        assert coordinator.cycles_running == 0
 
 
 def test_setup_starts_the_watchdog_and_unload_stops_it():
