@@ -46,7 +46,7 @@ All fields in this sections are required.
 
 ## Diagnostics data
 <!--
-  If you are seing incorrect data through the integration, please upload integration diagnostics data.
+  If you are seeing incorrect data through the integration, please upload integration diagnostics data.
 -->
 
 
