@@ -29,6 +29,7 @@ from .coordinator import MikrotikCoordinator, MikrotikData, MikrotikTrackerCoord
 from .entity import raise_write_failed
 from .log_redaction import mask_secrets, mask_store
 from .mikrotikapi import SCRIPT_OUTPUT_TIMEOUT, MikrotikAPI
+from .watchdog import async_start_watchdog
 
 SCRIPT_SCHEMA = vol.Schema({vol.Required("router"): cv.string, vol.Required("script"): cv.string})
 
@@ -473,6 +474,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
     config_entry.async_on_unload(config_entry.add_update_listener(async_reload_entry))
+    config_entry.async_on_unload(async_start_watchdog(hass, config_entry, {"data": coordinator, "host tracking": coordinator_tracker}))
 
     return True
 
