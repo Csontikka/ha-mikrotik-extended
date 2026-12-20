@@ -715,9 +715,81 @@ class MikrotikAPI:
         return True
 
     # ---------------------------
+    #   script command text
+    # ---------------------------
+    @staticmethod
+    def _script_quoted(text) -> str:
+        """Write script text so that it can stand inside a double-quoted string of a script."""
+        return text.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+
+    @staticmethod
+    def _script_call(entry_id, variables=None) -> str:
+        """The command that runs a stored script, with values for it when there are any.
+
+        A stored script takes no parameters, so with values its source is
+        parsed and called as a function, whose named arguments the script
+        reads as ``$name``. Every byte of a value is written as a hex escape:
+        no character of it is ever script text, whatever it is. The escapes
+        stand in brackets because the router refuses one in a bare argument.
+        The names are checked by the caller.
+        """
+        if not variables:
+            return f"/system script run {entry_id}"
+        arguments = ""
+        for key, value in variables.items():
+            escaped = "".join(f"\\{byte:02X}" for byte in str(value).encode("utf-8"))
+            arguments += f' {key}=("{escaped}")'
+        return f"[[:parse [/system script get {entry_id} source]]{arguments}]"
+
+    def _script_id(self, name):
+        """The id of the script with this name, or None with the reason kept. Called with the lock held."""
+        _LOGGER.debug("API query: %s", "/system/script")
+        response = self._connection.path("/system/script")
+        if not response:
+            self.last_write_failure = "no answer"
+            return None
+
+        entry_found = None
+        for tmp in response:
+            if tmp.get("name") == name:
+                entry_found = tmp[".id"]
+
+        if not entry_found:
+            self.last_write_failure = "script not found"
+            _LOGGER.error("Mikrotik %s Script %s not found", self._host, name)
+        return entry_found
+
+    # ---------------------------
+    #   start_script
+    # ---------------------------
+    def start_script(self, name, variables=None) -> tuple[bool, str]:
+        """Start a script as a job of its own and return the id of the job, without waiting.
+
+        Nothing of the run comes back: what the script prints is not kept,
+        and an error that stops it is only in the log of the router. The job
+        is in ``/system/script/job`` for as long as the script runs. Nobody
+        stops it from here.
+        """
+        if self._write_blocked():
+            return False, ""
+
+        what = "refused listing /system/script"
+        try:
+            with self.lock:
+                entry_found = self._script_id(name)
+                if not entry_found:
+                    return False, ""
+                what = f"refused running script {name}"
+                reply = tuple(self._connection.rawCmd("/execute", f"=script={self._script_call(entry_found, variables)}"))
+        except Exception as e:
+            self._write_failed("start_script", what, e)
+            return False, ""
+        return True, str(reply[0].get("ret", "")) if reply else ""
+
+    # ---------------------------
     #   run_script_output
     # ---------------------------
-    def run_script_output(self, name, timeout=SCRIPT_OUTPUT_TIMEOUT) -> tuple[bool, str]:
+    def run_script_output(self, name, timeout=SCRIPT_OUTPUT_TIMEOUT, variables=None) -> tuple[bool, str]:
         """Run a script as a job of its own and return what it printed.
 
         ``run_script`` starts the script inside the API command, where a
@@ -748,27 +820,15 @@ class MikrotikAPI:
         what = "refused listing /system/script"
         try:
             with self.lock:
-                _LOGGER.debug("API query: %s", "/system/script")
-                response = self._connection.path("/system/script")
-                if not response:
-                    self.last_write_failure = "no answer"
-                    return False, ""
-
-                entry_found = None
-                for tmp in response:
-                    if tmp.get("name") == name:
-                        entry_found = tmp[".id"]
-
+                entry_found = self._script_id(name)
                 if not entry_found:
-                    self.last_write_failure = "script not found"
-                    _LOGGER.error("Mikrotik %s Script %s not found", self._host, name)
                     return False, ""
 
                 # The script is addressed by its id, so its name never becomes
                 # part of the command line.
                 what = f"refused running script {name}"
-                inner = f':do {{ /system script run {entry_found} }} on-error={{ :put \\"{mark}\\" }}'
-                command = f':global {variable} ("{begin}" . [:execute script="{inner}" as-string])'
+                inner = f':do {{ {self._script_call(entry_found, variables)} }} on-error={{ :put "{mark}" }}'
+                command = f':global {variable} ("{begin}" . [:execute script="{self._script_quoted(inner)}" as-string])'
                 reply = tuple(self._connection.rawCmd("/execute", f"=script={command}"))
                 job = reply[0].get("ret") if reply else None
 
