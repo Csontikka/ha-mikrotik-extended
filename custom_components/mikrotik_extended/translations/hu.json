@@ -295,6 +295,9 @@
     "invalid_script_variable": {
       "message": "Érvénytelen változónév a scripthez: {name}. Csak betűket és számjegyeket használj, betűvel kezdve."
     },
+    "script_variables_too_large": {
+      "message": "A scriptnek szánt nevek és értékek együtt {size} bájtot tesznek ki, a router legfeljebb {limit} bájtot fogad."
+    },
     "write_refused": {
       "message": "A(z) {host} elutasította a módosítást: {target}. A router indoklása a naplóban van."
     },

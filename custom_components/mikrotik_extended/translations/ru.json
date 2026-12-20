@@ -295,6 +295,9 @@
     "invalid_script_variable": {
       "message": "Invalid variable name for the script: {name}. Use letters and digits only, starting with a letter."
     },
+    "script_variables_too_large": {
+      "message": "The names and values for the script are {size} bytes together, and the router takes {limit} at most."
+    },
     "write_refused": {
       "message": "{host} отклонил изменение {target}. Причина маршрутизатора указана в журнале."
     },

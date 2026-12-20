@@ -707,7 +707,7 @@ async def test_set_environment_rejects_unsafe_name(hass):
     coord.async_request_refresh = AsyncMock()
     entry.runtime_data = SimpleNamespace(data_coordinator=coord, tracker_coordinator=MagicMock())
 
-    for bad in ("x; /system reset-configuration", "a b", "1abc", 'v"; :global y'):
+    for bad in ("x; /system reset-configuration", "a b", "1abc", 'v"; :global y', "abc\n"):
         with pytest.raises(ServiceValidationError):
             await hass.services.async_call(
                 DOMAIN,

@@ -20,9 +20,14 @@ _MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$")
 # RouterOS script environment variable names are identifiers. Restricting the
 # name to this charset keeps it from being interpolated into the scheduler
 # script that creates the variable.
-_ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # A name the scripting language of the router reads without quoting.
-_SCRIPT_VARIABLE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*$")
+# The router drops the connection on a command of about 64 kB, and every
+# byte of a value is four characters of it. Measured on RouterOS 7.25: 8192
+# bytes pass, 16384 do not.
+SCRIPT_VARIABLES_BYTES = 8192
+SCRIPT_VARIABLES_MAX = 32
+_SCRIPT_VARIABLE_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME
 
@@ -217,7 +222,7 @@ def _make_set_environment(hass: HomeAssistant):
         action = call.data.get("action", "set")
         host_filter = call.data.get("host")
 
-        if not _ENV_NAME_RE.match(name):
+        if not _ENV_NAME_RE.fullmatch(name):
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="invalid_env_name",
@@ -268,12 +273,20 @@ def _make_run_script(hass: HomeAssistant):
         # The names become part of the command, so only plain ones pass.
         # The values never do, whatever they hold.
         for variable in variables:
-            if not _SCRIPT_VARIABLE_RE.match(variable):
+            if not _SCRIPT_VARIABLE_RE.fullmatch(variable):
                 raise ServiceValidationError(
                     translation_domain=DOMAIN,
                     translation_key="invalid_script_variable",
                     translation_placeholders={"name": variable},
                 )
+        # The names are part of the command as well.
+        size = sum(len(variable) + len(value.encode("utf-8")) for variable, value in variables.items())
+        if size > SCRIPT_VARIABLES_BYTES:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="script_variables_too_large",
+                translation_placeholders={"size": str(size), "limit": str(SCRIPT_VARIABLES_BYTES)},
+            )
         # Without values the call is the one it always was.
         extra = (variables,) if variables else ()
 
@@ -439,7 +452,7 @@ async def async_setup(hass: HomeAssistant, _config: dict) -> bool:  # NOSONAR â€
                 vol.Required("name"): cv.string,
                 vol.Optional("host"): cv.string,
                 vol.Optional("timeout", default=SCRIPT_OUTPUT_TIMEOUT): vol.All(vol.Coerce(int), vol.Range(min=1, max=300)),
-                vol.Optional("variables"): vol.Schema({cv.string: cv.string}),
+                vol.Optional("variables"): vol.All(vol.Schema({cv.string: cv.string}), vol.Length(max=SCRIPT_VARIABLES_MAX)),
                 vol.Optional("wait", default=True): cv.boolean,
             }
         ),

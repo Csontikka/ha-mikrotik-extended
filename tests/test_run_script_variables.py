@@ -154,7 +154,7 @@ async def test_no_values_is_the_call_it_always_was(hass):
     coordinator.api.run_script_output.assert_called_once_with("my script", 10)
 
 
-@pytest.mark.parametrize("name", ["my var", "a=b", "1a", "a_b", "a-b", "", 'a")]; /system reboot; :put ("', "ár"])
+@pytest.mark.parametrize("name", ["my var", "a=b", "1a", "a_b", "a-b", "", 'a")]; /system reboot; :put ("', "ár", "a\n", "a\r\n", "\na", "a b\n"])
 async def test_a_name_that_is_not_plain_stops_the_call(hass, name):
     await async_setup(hass, {})
     coordinator = _script_router(hass, HOST, (True, "done"))
@@ -200,3 +200,26 @@ async def test_without_waiting_a_start_that_fails_is_told(hass):
     assert answer == {"result": {HOST: {"success": False, "reason": "script not found"}}}
     with pytest.raises(HomeAssistantError):
         await _call(hass, {"wait": False}, return_response=False)
+
+
+async def test_values_have_a_size_and_a_number(hass):
+    """The router drops the connection on a command that is too long, so the call stops before that."""
+    import voluptuous as vol
+
+    await async_setup(hass, {})
+    coordinator = _script_router(hass, HOST, (True, "done"))
+    coordinator.api.start_script = MagicMock()
+    await _call(hass, {"variables": {"a": "x" * 4094, "b": "é" * 2048}})
+    coordinator.api.run_script_output.assert_called_once()
+    for wait in (True, False):
+        with pytest.raises(ServiceValidationError) as err:
+            await _call(hass, {"variables": {"a": "x" * 4094, "b": "é" * 2048, "c": ""}, "wait": wait})
+        assert err.value.translation_key == "script_variables_too_large"
+        assert err.value.translation_placeholders == {"size": "8193", "limit": "8192"}
+    with pytest.raises(vol.Invalid):
+        await _call(hass, {"variables": {f"v{number}": "x" for number in range(33)}})
+    # a name counts too, since it is part of the command
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, {"variables": {"n" * 8193: ""}})
+    coordinator.api.run_script_output.assert_called_once()
+    coordinator.api.start_script.assert_not_called()
