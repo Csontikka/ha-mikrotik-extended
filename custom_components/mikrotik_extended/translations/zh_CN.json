@@ -292,6 +292,9 @@
     "no_router_matches": {
       "message": "No configured router matches the host {host}."
     },
+    "invalid_script_variable": {
+      "message": "Invalid variable name for the script: {name}. Use letters and digits only, starting with a letter."
+    },
     "write_refused": {
       "message": "{host} 拒绝了对 {target} 的更改。路由器给出的原因在日志中。"
     },

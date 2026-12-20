@@ -292,6 +292,9 @@
     "no_router_matches": {
       "message": "No configured router matches the host {host}."
     },
+    "invalid_script_variable": {
+      "message": "Invalid variable name for the script: {name}. Use letters and digits only, starting with a letter."
+    },
     "write_refused": {
       "message": "Ο {host} απέρριψε την αλλαγή στο {target}. Ο λόγος του δρομολογητή βρίσκεται στο αρχείο καταγραφής."
     },

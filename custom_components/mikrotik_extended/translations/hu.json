@@ -292,6 +292,9 @@
     "no_router_matches": {
       "message": "A(z) {host} címhez nem tartozik beállított router."
     },
+    "invalid_script_variable": {
+      "message": "Érvénytelen változónév a scripthez: {name}. Csak betűket és számjegyeket használj, betűvel kezdve."
+    },
     "write_refused": {
       "message": "A(z) {host} elutasította a módosítást: {target}. A router indoklása a naplóban van."
     },

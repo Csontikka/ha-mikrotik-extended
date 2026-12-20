@@ -21,6 +21,8 @@ _MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$")
 # name to this charset keeps it from being interpolated into the scheduler
 # script that creates the variable.
 _ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# A name the scripting language of the router reads without quoting.
+_SCRIPT_VARIABLE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*$")
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME
 
@@ -262,12 +264,33 @@ def _make_run_script(hass: HomeAssistant):
         name = call.data["name"]
         host_filter = call.data.get("host")
         timeout = call.data["timeout"]
+        variables = call.data.get("variables") or {}
+        # The names become part of the command, so only plain ones pass.
+        # The values never do, whatever they hold.
+        for variable in variables:
+            if not _SCRIPT_VARIABLE_RE.match(variable):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="invalid_script_variable",
+                    translation_placeholders={"name": variable},
+                )
+        # Without values the call is the one it always was.
+        extra = (variables,) if variables else ()
 
         results = {}
         failed_on = None
         for _entry, entry_data, router_host in _iter_runtime_entries(hass, host_filter):
             coordinator = entry_data.data_coordinator
-            success, output = await hass.async_add_executor_job(coordinator.api.run_script_output, name, timeout)
+            if not call.data["wait"]:
+                # Started and left alone: no output, no outcome, and nothing
+                # to refresh yet, since the script has only just begun.
+                success, job = await hass.async_add_executor_job(coordinator.api.start_script, name, *extra)
+                reason = coordinator.api.last_write_failure
+                results[router_host] = {"success": success, "job": job} if success else {"success": False, "reason": reason or "unknown"}
+                if not success:
+                    failed_on = failed_on or (coordinator, reason)
+                continue
+            success, output = await hass.async_add_executor_job(coordinator.api.run_script_output, name, timeout, *extra)
             # Read before anything else writes to the router: the refresh
             # below can, and each write starts by clearing the reason.
             reason = coordinator.api.last_write_failure
@@ -416,6 +439,8 @@ async def async_setup(hass: HomeAssistant, _config: dict) -> bool:  # NOSONAR â€
                 vol.Required("name"): cv.string,
                 vol.Optional("host"): cv.string,
                 vol.Optional("timeout", default=SCRIPT_OUTPUT_TIMEOUT): vol.All(vol.Coerce(int), vol.Range(min=1, max=300)),
+                vol.Optional("variables"): vol.Schema({cv.string: cv.string}),
+                vol.Optional("wait", default=True): cv.boolean,
             }
         ),
         supports_response=SupportsResponse.OPTIONAL,

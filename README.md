@@ -361,7 +361,7 @@ The file stays on the device: RouterOS does not expose file contents over its AP
 
 - **Run Script** (`mikrotik_extended.run_script`): run a script of the router and read what it printed. The script button starts a script inside the API command, where a command that reports progress, `/tool/fetch` for one, answers the API instead of the script, so `[/tool/fetch ... as-value]` gives the script nothing. This action starts the script as a job of its own, the way a terminal does, and waits for it. With "Return response" enabled it returns `success`, the `output` of the script and, on a failure, a `reason`; a script that stops on an error is a failure, and its reason is in the log of the router. Without a response the action fails when the script does. A script that is not done within `timeout` seconds, 10 unless you say otherwise, is stopped on the router and the action fails as unconfirmed. While it runs, the output is held in a global variable of the router whose name begins with `haScriptOutput`; it is removed when read and gets no sensor. Text the script prints comes back as text: `yes` stays `yes`. Only an administrator may call it. An automation may call it too, whoever sets it off; a Home Assistant script or a button on a dashboard calls it as the person who started it.
 
-  **Parameters:** `name` (required), `host` (optional; name the router if you have several, the script is otherwise run on each of them), `timeout` (optional, seconds, 1 to 300, default 10).
+  **Parameters:** `name` (required), `host` (optional; name the router if you have several, the script is otherwise run on each of them), `timeout` (optional, seconds, 1 to 300, default 10), `variables` (optional, values for the script), `wait` (optional, default on; turn off to start the script and return at once).
 
   ```yaml
   action: mikrotik_extended.run_script
@@ -370,6 +370,33 @@ The file stays on the device: RouterOS does not expose file contents over its AP
     host: "192.168.88.1"
   response_variable: script
   # script.result["192.168.88.1"].output
+  ```
+
+  **Values for the script.** `variables` holds names and values, and the script reads each one as `$name`, with no `:global` or `:local` line for it:
+
+  ```yaml
+  action: mikrotik_extended.run_script
+  data:
+    name: "ping-it"
+    variables:
+      target: "192.168.88.10"
+      count: "3"
+  # on the router, the script "ping-it":
+  #   /ping $target count=[:tonum $count]
+  ```
+
+  Every value arrives as text, so a number needs `:tonum` where the router wants a number. A value may hold any characters; none of them is read as script text. A name is letters and digits and begins with a letter. The values belong to this one run: two calls at the same time do not see each other's, and nothing is left on the router afterwards. A stored script takes no parameters in RouterOS, so with `variables` the integration reads the source of the script and calls it as a function. Three things follow from that. The script runs with the rights of the user of the integration and not with the policy set on the script. Its run count and last-started time on the router do not change. And a name the script itself declares with `:global` or `:local` hides the value of the same name.
+
+  **Without waiting.** With `wait: false` the action starts the script and returns at once, for a long job such as a backup upload. Nothing of the run comes back: no output, and an error that stops the script is only in the log of the router. The `timeout` does not apply and Home Assistant never stops the script. The response holds `success` and the `job` id the router gave the run. The job is listed in `/system/script/job` for as long as the script runs, so its id missing from that list means the script has ended.
+
+  ```yaml
+  action: mikrotik_extended.run_script
+  data:
+    name: "upload-backup"
+    host: "192.168.88.1"
+    wait: false
+  response_variable: started
+  # started.result["192.168.88.1"].job
   ```
 
 - **Set Environment Variable** (`mikrotik_extended.set_environment`): create, update, or remove a RouterOS script environment variable. Environment variables are accessible from RouterOS scripts via `:global` and can be used to pass values between Home Assistant and router-side scripts. Only an administrator may call it; an automation may call it too.

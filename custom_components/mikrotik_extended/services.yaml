@@ -180,3 +180,26 @@ run_script:
           min: 1
           max: 300
           unit_of_measurement: s
+    variables:
+      name: Variables
+      description: >
+        Values for the script, as names and texts. The script reads each one
+        as $name. Every value arrives as text. A name is letters and digits
+        and begins with a letter. With values the script runs with the rights
+        of the user of the integration and its run count does not change.
+      required: false
+      example: '{"target": "192.168.88.10", "count": "3"}'
+      selector:
+        object:
+    wait:
+      name: Wait for the script
+      description: >
+        Turn off to start the script and return at once, for a long job such
+        as a backup upload. Nothing of the run comes back then: no output,
+        and an error is only in the log of the router. The script is not
+        stopped by the timeout. The response holds the id of the job, which is
+        listed in /system/script/job for as long as the script runs.
+      required: false
+      default: true
+      selector:
+        boolean:
