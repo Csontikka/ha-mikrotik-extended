@@ -784,7 +784,14 @@ class MikrotikAPI:
         except Exception as e:
             self._write_failed("start_script", what, e)
             return False, ""
-        return True, str(reply[0].get("ret", "")) if reply else ""
+        job = str(reply[0].get("ret") or "") if reply else ""
+        if not job:
+            # Without the id nobody can tell a script that still runs from
+            # one that never began.
+            self.last_write_failure = "no answer"
+            _LOGGER.warning("Mikrotik %s named no job for script %s, so it is not known whether it runs", self._host, name)
+            return False, ""
+        return True, job
 
     # ---------------------------
     #   run_script_output

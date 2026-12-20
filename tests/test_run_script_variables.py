@@ -123,6 +123,25 @@ def test_a_router_that_refuses_the_start():
     assert api.last_write_failure == "refused"
 
 
+def test_a_link_that_breaks_at_the_start_is_not_a_refusal():
+    router = _StartRouter()
+    router.raise_on_execute = OSError("reset")
+    api = _api(router)
+    assert api.start_script("my script") == (False, "")
+    assert api.last_write_failure == "connection lost"
+    assert api.connected() is False
+
+
+@pytest.mark.parametrize("reply", [[], [{}], [{"ret": ""}]])
+def test_a_start_the_router_names_no_job_for_is_not_a_success(reply):
+    """An empty id would read as a script that has already ended."""
+    router = _StartRouter()
+    router.rawCmd = lambda command, *words: iter(reply)
+    api = _api(router)
+    assert api.start_script("my script") == (False, "")
+    assert api.last_write_failure == "no answer"
+
+
 def test_nothing_is_sent_while_writes_are_blocked():
     router = _StartRouter()
     api = _api(router)
@@ -223,3 +242,17 @@ async def test_values_have_a_size_and_a_number(hass):
         await _call(hass, {"variables": {"n" * 8193: ""}})
     coordinator.api.run_script_output.assert_called_once()
     coordinator.api.start_script.assert_not_called()
+
+
+async def test_without_waiting_one_router_of_two_that_fails(hass):
+    await async_setup(hass, {})
+    good = _script_router(hass, HOST, (True, "done"))
+    good.api.start_script = MagicMock(return_value=(True, "*B7"))
+    bad = _script_router(hass, "10.0.0.2", (True, "done"), "script not found")
+    bad.api.start_script = MagicMock(return_value=(False, ""))
+    answer = await _call(hass, {"wait": False})
+    assert answer == {"result": {HOST: {"success": True, "job": "*B7"}, "10.0.0.2": {"success": False, "reason": "script not found"}}}
+    # without a response the failure is not swallowed, and the other router was still started
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, {"wait": False}, return_response=False)
+    assert good.api.start_script.call_count == 2
