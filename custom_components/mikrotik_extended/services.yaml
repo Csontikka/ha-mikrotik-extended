@@ -185,8 +185,8 @@ run_script:
       description: >
         Values for the script, as names and texts. The script reads each one
         as $name. Every value arrives as text. A name is letters and digits
-        and begins with a letter. With values the script runs with the rights
-        of the user of the integration and its run count does not change.
+        and begins with a letter. With values the run count of the script
+        does not change.
       required: false
       example: '{"target": "192.168.88.10", "count": "3"}'
       selector:
