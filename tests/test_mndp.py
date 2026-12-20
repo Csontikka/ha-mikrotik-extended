@@ -878,3 +878,11 @@ async def test_async_scan_mndp_mndp_without_identity_uses_snmp_name() -> None:
     assert len(result) == 1
     # Line 352: mndp_result.identity is empty + snmp_name present -> identity overwritten
     assert result[0].identity == "snmp-identity"
+
+
+def test_the_prefix_list_holds_no_other_maker():
+    from custom_components.mikrotik_extended.mndp import _MIKROTIK_OUIS
+
+    assert "b4:fb:e4" not in _MIKROTIK_OUIS  # Ubiquiti
+    assert {"24:d9:76", "38:32:7a", "48:a9:8a", "d0:ea:11", "f4:1e:57", "00:0c:42"} <= _MIKROTIK_OUIS
+    assert all(len(p) == 8 and p == p.lower() for p in _MIKROTIK_OUIS)

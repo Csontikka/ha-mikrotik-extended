@@ -15,27 +15,34 @@ _LOGGER = logging.getLogger(__name__)
 MNDP_PORT = 5678
 _MNDP_PROBE = b"\x00\x00\x00\x00"
 
-# MikroTik IEEE OUI prefixes (first 3 octets of MAC, lower-cased, colon-separated)
+# MikroTik IEEE OUI prefixes (first 3 octets of MAC, lower-cased, colon-separated).
+# Every one is registered to Routerboard.com. A device with one of these is
+# listed even when it answers no probe, so a prefix of another maker here
+# shows that maker's devices as routers.
 _MIKROTIK_OUIS: set[str] = {
     "00:0c:42",
     "04:f4:1c",
     "08:55:31",
     "18:fd:74",
-    "4c:5e:0c",
+    "24:d9:76",
     "2c:c8:1b",
+    "38:32:7a",
     "48:8f:5a",
+    "48:a9:8a",
+    "4c:5e:0c",
     "64:d1:54",
     "6c:3b:6b",
     "74:4d:28",
     "78:9a:18",
-    "b4:fb:e4",
     "b8:69:f4",
     "c4:ad:34",
     "cc:2d:e0",
+    "d0:ea:11",
     "d4:01:c3",
     "d4:ca:6d",
     "dc:2c:6e",
     "e4:8d:8c",
+    "f4:1e:57",
 }
 
 # TLV type IDs used in MNDP responses
