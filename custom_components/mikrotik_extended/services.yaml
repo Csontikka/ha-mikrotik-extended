@@ -70,6 +70,7 @@ set_environment:
     Create, update or remove a RouterOS script environment variable.
     Use action "add" to create a new variable, "set" to update an existing one,
     or "remove" to delete it.
+    Only an administrator may call it.
   fields:
     name:
       name: Variable Name
@@ -130,6 +131,7 @@ shutdown:
     stays off until power is cycled or someone starts it on site. Intended for
     automations, for example a clean shutdown while a UPS still has charge, or
     when a temperature reading is dangerously high. The router must be named.
+    Only an administrator may call it.
   fields:
     host:
       name: Host

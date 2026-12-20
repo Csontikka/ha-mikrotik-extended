@@ -372,7 +372,7 @@ The file stays on the device: RouterOS does not expose file contents over its AP
   # script.result["192.168.88.1"].output
   ```
 
-- **Set Environment Variable** (`mikrotik_extended.set_environment`): create, update, or remove a RouterOS script environment variable. Environment variables are accessible from RouterOS scripts via `:global` and can be used to pass values between Home Assistant and router-side scripts.
+- **Set Environment Variable** (`mikrotik_extended.set_environment`): create, update, or remove a RouterOS script environment variable. Environment variables are accessible from RouterOS scripts via `:global` and can be used to pass values between Home Assistant and router-side scripts. Only an administrator may call it; an automation may call it too.
 
   **Parameters:** `name` (required), `value` (required for set/add), `action` (optional: `set`, `add`, or `remove` — default `set`), `host` (optional).
 
@@ -395,7 +395,7 @@ The file stays on the device: RouterOS does not expose file contents over its AP
 
   > **Note:** Creating a new variable takes ~2 seconds (uses a one-shot RouterOS scheduler internally). Updating an existing variable is instant. The variable is accessible from RouterOS scripts via `:global myVar; :put $myVar`.
 
-- **Shut down router** (`mikrotik_extended.shutdown`): powers off the router. It cannot be started again over the network, so it stays off until power is cycled or someone starts it on site. Intended for automations, for example a clean shutdown while a UPS still has charge, or when a temperature reading is dangerously high. Deliberately an action rather than a button, so a stray click on a dashboard cannot trigger it.
+- **Shut down router** (`mikrotik_extended.shutdown`): powers off the router. It cannot be started again over the network, so it stays off until power is cycled or someone starts it on site. Intended for automations, for example a clean shutdown while a UPS still has charge, or when a temperature reading is dangerously high. Deliberately an action rather than a button, so a stray click on a dashboard cannot trigger it. Only an administrator may call it; an automation may call it too.
 
   **Parameters:** `host` (required, because naming the router is the safety catch: one call cannot power off every configured router at once).
 

@@ -207,6 +207,9 @@ def _make_refresh_data(hass: HomeAssistant):
 def _make_set_environment(hass: HomeAssistant):
     async def async_set_environment(call) -> None:
         """Set, create or remove a RouterOS script environment variable."""
+        # The scripts of the router read these variables, so writing one
+        # steers what the router does.
+        await _require_admin(hass, call)
         name = call.data["name"]
         value = call.data.get("value")
         action = call.data.get("action", "set")
@@ -305,6 +308,7 @@ def _make_shutdown(hass: HomeAssistant):
         The router has to be named, so no single call can take down every
         router at once, and it cannot be started again over the network.
         """
+        await _require_admin(hass, call)
         host_filter = call.data.get("host")
         # Validated here rather than in the schema so the message is a readable,
         # translatable one instead of the raw "required key not provided" that
