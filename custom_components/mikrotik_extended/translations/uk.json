@@ -36,12 +36,14 @@
         "data": {
           "scan_interval": "Інтервал сканування (секунди)",
           "track_network_hosts_interval": "Інтервал відстеження пристроїв (секунди)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Тайм-аут відстеження мережевих пристроїв (секунди)",
           "zone": "Зона для трекера пристроїв"
         },
         "data_description": {
           "scan_interval": "Мінімум: 10s. За замовчуванням: 30s. Менші значення збільшують навантаження на RouterOS API.",
           "track_network_hosts_interval": "Як часто відстежувані пристрої пінгуються, а їхній стан оновлюється. Мінімум: 5s. Максимум: 300s. За замовчуванням: 10s. У великих мережах збільште значення, щоб зменшити навантаження. Ніколи не перевищує половини тайм-ауту відстеження. Зміна стану вдома/не вдома може запізнюватися на один інтервал.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Лише дротові пристрої. Секунди до того, як пристрій вважатиметься офлайн, якщо його не видно в ARP. За замовчуванням: 180s.",
           "zone": "Назва зони Home Assistant для відстежуваних пристроїв, коли вони підключені. За замовчуванням: home."
         }
@@ -162,12 +164,14 @@
           "track_iface_clients": "Показувати MAC та IP клієнтів на інтерфейсах",
           "unit_of_measurement": "Одиниці вимірювання",
           "track_network_hosts_interval": "Інтервал відстеження пристроїв (секунди)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Тайм-аут відстеження мережевих пристроїв (секунди)",
           "zone": "Зона для трекера пристроїв"
         },
         "data_description": {
           "scan_interval": "Мінімум: 10s. За замовчуванням: 30s. Менші значення збільшують навантаження на RouterOS API.",
           "track_network_hosts_interval": "Як часто відстежувані пристрої пінгуються, а їхній стан оновлюється. Мінімум: 5s. Максимум: 300s. За замовчуванням: 10s. У великих мережах збільште значення, щоб зменшити навантаження. Ніколи не перевищує половини тайм-ауту відстеження. Зміна стану вдома/не вдома може запізнюватися на один інтервал.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Лише дротові пристрої. Секунди до того, як пристрій вважатиметься офлайн, якщо його не видно в ARP. За замовчуванням: 180s.",
           "zone": "Назва зони Home Assistant для відстежуваних пристроїв, коли вони підключені. За замовчуванням: home."
         },

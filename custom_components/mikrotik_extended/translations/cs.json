@@ -36,12 +36,14 @@
         "data": {
           "scan_interval": "Interval skenování (sekundy)",
           "track_network_hosts_interval": "Interval sledování zařízení (sekundy)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Časový limit sledování síťových zařízení (sekundy)",
           "zone": "Zóna pro sledování zařízení"
         },
         "data_description": {
           "scan_interval": "Minimum: 10s. Výchozí: 30s. Nižší hodnoty zvyšují zátěž API RouterOS.",
           "track_network_hosts_interval": "Jak často se sledovaná zařízení pingují a jejich stav obnovuje. Minimum: 5s. Maximum: 300s. Výchozí: 10s. Ve velkých sítích hodnotu zvyšte, sníží se zátěž. Nikdy není delší než polovina časového limitu sledování. Změna stavu doma/pryč se může zpozdit až o jeden interval.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Pouze kabelová zařízení. Počet sekund, po kterých je zařízení považováno za offline, pokud se nezobrazuje v ARP. Výchozí: 180s.",
           "zone": "Název zóny Home Assistant použité při připojení sledovaného zařízení. Výchozí: home."
         }
@@ -162,12 +164,14 @@
           "track_iface_clients": "Zobrazit klientské MAC a IP na rozhraních",
           "unit_of_measurement": "Jednotka měření",
           "track_network_hosts_interval": "Interval sledování zařízení (sekundy)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Časový limit sledování síťových zařízení (v sekundách)",
           "zone": "Zóna pro sledování zařízení"
         },
         "data_description": {
           "scan_interval": "Minimum: 10s. Výchozí: 30s. Nižší hodnoty zvyšují zátěž API RouterOS.",
           "track_network_hosts_interval": "Jak často se sledovaná zařízení pingují a jejich stav obnovuje. Minimum: 5s. Maximum: 300s. Výchozí: 10s. Ve velkých sítích hodnotu zvyšte, sníží se zátěž. Nikdy není delší než polovina časového limitu sledování. Změna stavu doma/pryč se může zpozdit až o jeden interval.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Pouze kabelová zařízení. Počet sekund, po kterých je zařízení považováno za offline, pokud se nezobrazuje v ARP. Výchozí: 180s.",
           "zone": "Název zóny Home Assistant použité při připojení sledovaného zařízení. Výchozí: home."
         },

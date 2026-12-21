@@ -62,6 +62,7 @@ from .const import (
     CONF_TEXT_ENCODING,
     CONF_TRACK_HOSTS,
     CONF_TRACK_HOSTS_INTERVAL,
+    CONF_TRACK_HOSTS_LOCAL_PORTS,
     CONF_TRACK_HOSTS_TIMEOUT,
     DEFAULT_DEVICE_NAME,
     DEFAULT_HOST,
@@ -96,6 +97,7 @@ from .const import (
     DEFAULT_TRACK_HOST_TIMEOUT,
     DEFAULT_TRACK_HOSTS,
     DEFAULT_TRACK_HOSTS_INTERVAL,
+    DEFAULT_TRACK_HOSTS_LOCAL_PORTS,
     DEFAULT_USERNAME,
     DEFAULT_VERIFY_SSL,
     DOMAIN,
@@ -472,6 +474,7 @@ class MikrotikControllerConfigFlow(ConfigFlow, domain=DOMAIN):
                     vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(int, vol.Range(min=10)),
                     vol.Optional(CONF_TRACK_HOSTS_TIMEOUT, default=DEFAULT_TRACK_HOST_TIMEOUT): vol.All(int, vol.Range(min=1)),
                     vol.Optional(CONF_TRACK_HOSTS_INTERVAL, default=DEFAULT_TRACK_HOSTS_INTERVAL): _TRACKER_INTERVAL_FIELD,
+                    vol.Optional(CONF_TRACK_HOSTS_LOCAL_PORTS, default=DEFAULT_TRACK_HOSTS_LOCAL_PORTS): bool,
                     vol.Optional(CONF_ZONE, default=STATE_HOME): str,
                 }
             ),
@@ -686,6 +689,10 @@ class MikrotikControllerOptionsFlowHandler(OptionsFlow):
                         CONF_TRACK_HOSTS_INTERVAL,
                         default=self._config_entry.options.get(CONF_TRACK_HOSTS_INTERVAL, DEFAULT_TRACK_HOSTS_INTERVAL),
                     ): _TRACKER_INTERVAL_FIELD,
+                    vol.Optional(
+                        CONF_TRACK_HOSTS_LOCAL_PORTS,
+                        default=self._config_entry.options.get(CONF_TRACK_HOSTS_LOCAL_PORTS, DEFAULT_TRACK_HOSTS_LOCAL_PORTS),
+                    ): bool,
                     vol.Optional(
                         CONF_ZONE,
                         default=self._config_entry.options.get(CONF_ZONE, STATE_HOME),

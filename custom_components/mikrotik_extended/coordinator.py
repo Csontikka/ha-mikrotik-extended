@@ -72,6 +72,7 @@ from .const import (
     CONF_TEXT_ENCODING,
     CONF_TRACK_HOSTS,
     CONF_TRACK_HOSTS_INTERVAL,
+    CONF_TRACK_HOSTS_LOCAL_PORTS,
     CONF_TRACK_HOSTS_TIMEOUT,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SENSOR_CLIENT_CAPTIVE,
@@ -99,6 +100,7 @@ from .const import (
     DEFAULT_TRACK_HOST_TIMEOUT,
     DEFAULT_TRACK_HOSTS,
     DEFAULT_TRACK_HOSTS_INTERVAL,
+    DEFAULT_TRACK_HOSTS_LOCAL_PORTS,
     DOMAIN,
     MAX_TRACK_HOSTS_INTERVAL,
     MIN_TRACK_HOSTS_INTERVAL,
@@ -614,7 +616,12 @@ class MikrotikTrackerCoordinator(DataUpdateCoordinator[None]):
             # initial setup when there are many tracked hosts (each arp_ping takes
             # ~300 ms; sequentially over 100 hosts exceeds HA's 30-second limit).
             if self._should_ping_host(self.coordinator.ds["host"][uid]):
-                await self._ping_host(uid)
+                if self.coordinator.host_off_local_ports(uid):
+                    # Not pinged: the answer would come through the tunnel
+                    # and only say that the host exists at some site.
+                    self.coordinator.ds["host"][uid]["available"] = False
+                else:
+                    await self._ping_host(uid)
 
             # Update last seen
             if self.coordinator.ds["host"][uid]["available"]:
@@ -629,6 +636,16 @@ class MikrotikTrackerCoordinator(DataUpdateCoordinator[None]):
             "host": self.coordinator.ds["host"],
             "routerboard": self.coordinator.ds["routerboard"],
         }
+
+
+def is_tunnel_port_type(kind: str) -> bool:
+    """Whether a bridge port of this interface type leads to another site.
+
+    The type names are the ones RouterOS 7.25 reports: eoip, eoipv6-, vxlan,
+    vpls, and the PPP family, which ends in -in or -out and can carry a
+    bridge with BCP.
+    """
+    return kind.startswith("eoip") or kind in ("vxlan", "vpls") or kind.endswith(("-in", "-out"))
 
 
 def _list_id_order(entry: dict):
@@ -1048,6 +1065,9 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
         self.queue_removed = {}
         self.host_hass_recovered = False
         self.host_tracking_initialized = False
+        # Where each address is learned right now, by the last bridge host
+        # table that could be read; None until one was.
+        self.bridge_host_now: dict[str, str] | None = None
 
         self.support_capsman = False
         self.support_wireless = False
@@ -1373,6 +1393,14 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
     def option_track_network_hosts(self):
         """Config entry option to not track ARP."""
         return self.config_entry.options.get(CONF_TRACK_HOSTS, DEFAULT_TRACK_HOSTS)
+
+    # ---------------------------
+    #   option_track_hosts_local_ports
+    # ---------------------------
+    @property
+    def option_track_hosts_local_ports(self):
+        """Whether a host only counts while a local bridge port has learned it."""
+        return self.config_entry.options.get(CONF_TRACK_HOSTS_LOCAL_PORTS, DEFAULT_TRACK_HOSTS_LOCAL_PORTS)
 
     # ---------------------------
     #   option_track_network_hosts_timeout
@@ -2543,9 +2571,16 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
     # ---------------------------
     def get_bridge(self) -> None:
         """Get system resources data from Mikrotik"""
+        rows = self.api.query("/interface/bridge/host")
+        if rows is not None:
+            # The store below keeps an address after the router has dropped
+            # it, which the wireless port check relies on. Where a host is
+            # learned right now is kept apart, and a read that failed leaves
+            # the last answer standing.
+            self.bridge_host_now = {str(row["mac-address"]): str(row.get("interface", "")) for row in rows if "mac-address" in row and not row.get("local")}
         self.ds["bridge_host"] = parse_api(
             data=self.ds["bridge_host"],
-            source=self.api.query("/interface/bridge/host"),
+            source=rows,
             key="mac-address",
             vals=[
                 {"name": "mac-address"},
@@ -4708,6 +4743,13 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
             if is_container_port:
                 self.ds["host"][uid]["available"] = False
                 continue
+            if self.host_off_local_ports(uid):
+                # Its ARP entry says nothing about this site: the router can
+                # reach the host through the tunnel as well. It decays through
+                # the tracking timeout like an unconfirmed entry.
+                last_seen = self.ds["host"][uid].get("last-seen")
+                self.ds["host"][uid]["available"] = bool(last_seen and utcnow() - last_seen < timeout)
+                continue
             arp_entry = self.ds["arp"].get(uid, {})
             arp_present = arp_entry.get("address", "unknown") not in ["unknown", ""]
             # ARP presence alone is not proof of life: on RouterOS 7 entries
@@ -4822,6 +4864,52 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
         self.ds["resource"]["wireless_clients_list"] = _wireless_clients
 
     # ---------------------------
+    #   _interface_named
+    # ---------------------------
+    def _interface_named(self, name: str):
+        """The interface called ``name``, or None.
+
+        ds["interface"] is keyed by default-name; renamed ports
+        (e.g. wifi2 -> wifi2-iot) only match on the name field.
+        """
+        iface = self.ds["interface"].get(name)
+        if iface is None:
+            for vals in self.ds["interface"].values():
+                if vals.get("name") == name:
+                    return vals
+        return iface
+
+    # ---------------------------
+    #   host_off_local_ports
+    # ---------------------------
+    def host_off_local_ports(self, uid: str) -> bool:
+        """Whether host ``uid`` sits on a bridge without a local port having learned it.
+
+        Only with the option on, and only once a bridge host table was read.
+        Sites bridged into one layer 2 share their ARP: the router reaches a
+        host at another site through the tunnel, so neither its ARP entry nor
+        an answered ping says that the host is here. The bridge host table
+        does: it names the port the address was learned on. An address the
+        table no longer holds counts as not here too, since pinging it would
+        bring it back through whichever port answers. A host that is not on
+        a bridge at all is never held back.
+        """
+        if not self.option_track_hosts_local_ports or self.bridge_host_now is None:
+            return False
+        port = self.bridge_host_now.get(uid)
+        if port:
+            iface = self._interface_named(port)
+            return iface is not None and is_tunnel_port_type(str(iface.get("type", "")))
+        arp = self.ds["arp"].get(uid, {})
+        if arp.get("bridge"):
+            return True
+        for name in (arp.get("interface"), self.ds["host"].get(uid, {}).get("interface")):
+            iface = self._interface_named(name) if name else None
+            if iface is not None:
+                return iface.get("type") == "bridge"
+        return False
+
+    # ---------------------------
     #   _is_wifi_bridge_port_host
     # ---------------------------
     def _is_wifi_bridge_port_host(self, uid: str) -> bool:
@@ -4836,15 +4924,7 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
         if port in ["unknown", ""]:
             return False
 
-        iface = self.ds["interface"].get(port)
-        if iface is None:
-            # ds["interface"] is keyed by default-name; renamed ports
-            # (e.g. wifi2 -> wifi2-iot) only match on the name field.
-            for vals in self.ds["interface"].values():
-                if vals.get("name") == port:
-                    iface = vals
-                    break
-
+        iface = self._interface_named(port)
         if iface is None:
             return False
 

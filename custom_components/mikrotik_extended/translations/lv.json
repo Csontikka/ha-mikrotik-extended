@@ -36,12 +36,14 @@
         "data": {
           "scan_interval": "Skenēšanas periods (sekundēs)",
           "track_network_hosts_interval": "Ierīču izsekošanas intervāls (sekundēs)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Tīkla ierīces uzraudzības noilgums (sekundēs)",
           "zone": "Ierīces izsekotāja zona"
         },
         "data_description": {
           "scan_interval": "Minimums: 10s. Noklusējums: 30s. Zemākas vērtības palielina RouterOS API slodzi.",
           "track_network_hosts_interval": "Cik bieži izsekotās ierīces tiek pingotas un to stāvoklis atjaunots. Minimums: 5s. Maksimums: 300s. Noklusējums: 10s. Lielos tīklos palieliniet to, lai samazinātu slodzi. Nekad nav ilgāks par pusi no izsekošanas noilguma. Mājās/prom stāvokļa maiņa var aizkavēties līdz vienam intervālam.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Tikai vadu ierīces. Sekundes, pēc kurām ierīce tiek uzskatīta par bezsaistē, ja tā nav redzama ARP. Noklusējums: 180s.",
           "zone": "Home Assistant zonas nosaukums, ko izmantot, kad izsekotā ierīce ir pievienota. Noklusējums: home."
         }
@@ -162,12 +164,14 @@
           "track_iface_clients": "Rādīt klienta MAC un IP interfeisā",
           "unit_of_measurement": "Mērvienības",
           "track_network_hosts_interval": "Ierīču izsekošanas intervāls (sekundēs)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Tīkla ierīces uzraudzības noilgums (sekundēs)",
           "zone": "Ierīces izsekotāja zona"
         },
         "data_description": {
           "scan_interval": "Minimums: 10s. Noklusējums: 30s. Zemākas vērtības palielina RouterOS API slodzi.",
           "track_network_hosts_interval": "Cik bieži izsekotās ierīces tiek pingotas un to stāvoklis atjaunots. Minimums: 5s. Maksimums: 300s. Noklusējums: 10s. Lielos tīklos palieliniet to, lai samazinātu slodzi. Nekad nav ilgāks par pusi no izsekošanas noilguma. Mājās/prom stāvokļa maiņa var aizkavēties līdz vienam intervālam.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Tikai vadu ierīces. Sekundes, pēc kurām ierīce tiek uzskatīta par bezsaistē, ja tā nav redzama ARP. Noklusējums: 180s.",
           "zone": "Home Assistant zonas nosaukums, ko izmantot, kad izsekotā ierīce ir pievienota. Noklusējums: home."
         },

@@ -36,12 +36,14 @@
         "data": {
           "scan_interval": "Tarama aralığı (saniye)",
           "track_network_hosts_interval": "Cihaz izleme aralığı (saniye)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Ağ cihazı izleme zaman aşımı (saniye)",
           "zone": "Cihaz izleyici için alan"
         },
         "data_description": {
           "scan_interval": "Minimum: 10s. Varsayılan: 30s. Düşük değerler RouterOS API yükünü artırır.",
           "track_network_hosts_interval": "İzlenen cihazlara ne sıklıkla ping atıldığı ve durumlarının yenilendiği. En az: 5s. En çok: 300s. Varsayılan: 10s. Büyük ağlarda yükü azaltmak için artırın. Hiçbir zaman izleme zaman aşımının yarısından uzun olmaz. Evde/dışarıda değişiklikleri bir aralık kadar gecikebilir.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Yalnızca kablolu cihazlar. ARP'de görülmeyen bir cihazın çevrimdışı sayılması için geçen saniye sayısı. Varsayılan: 180s.",
           "zone": "İzlenen bir cihaz bağlandığında kullanılacak Home Assistant bölge adı. Varsayılan: home."
         }
@@ -162,12 +164,14 @@
           "track_iface_clients": "İstemci MAC ve IP adresini arayüzlerde göster",
           "unit_of_measurement": "Ölçü birimi",
           "track_network_hosts_interval": "Cihaz izleme aralığı (saniye)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Ağ cihazı izleme zaman aşımı (saniyeler)",
           "zone": "Cihaz izleyici için alan"
         },
         "data_description": {
           "scan_interval": "Minimum: 10s. Varsayılan: 30s. Düşük değerler RouterOS API yükünü artırır.",
           "track_network_hosts_interval": "İzlenen cihazlara ne sıklıkla ping atıldığı ve durumlarının yenilendiği. En az: 5s. En çok: 300s. Varsayılan: 10s. Büyük ağlarda yükü azaltmak için artırın. Hiçbir zaman izleme zaman aşımının yarısından uzun olmaz. Evde/dışarıda değişiklikleri bir aralık kadar gecikebilir.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Yalnızca kablolu cihazlar. ARP'de görülmeyen bir cihazın çevrimdışı sayılması için geçen saniye sayısı. Varsayılan: 180s.",
           "zone": "İzlenen bir cihaz bağlandığında kullanılacak Home Assistant bölge adı. Varsayılan: home."
         },

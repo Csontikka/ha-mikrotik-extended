@@ -36,12 +36,14 @@
         "data": {
           "scan_interval": "Scan-Intervall (Sekunden)",
           "track_network_hosts_interval": "Intervall der Geräteverfolgung (Sekunden)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Zeitlimit für Netzwerkgeräte (Sekunden)",
           "zone": "Zone für Gerätetracker"
         },
         "data_description": {
           "scan_interval": "Minimum: 10s. Standard: 30s. Niedrigere Werte erhöhen die Last auf die RouterOS API.",
           "track_network_hosts_interval": "Wie oft verfolgte Geräte angepingt und ihre Tracker aktualisiert werden. Minimum: 5s. Maximum: 300s. Standard: 10s. In großen Netzwerken erhöhen, um die Last zu senken. Nie länger als die Hälfte des Zeitlimits. Wechsel zwischen zu Hause und abwesend können sich um bis zu ein Intervall verzögern.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Nur kabelgebundene Geräte. Sekunden, bevor ein Gerät als offline gilt, wenn es nicht mehr im ARP sichtbar ist. Standard: 180s.",
           "zone": "Name der Home Assistant Zone, die verwendet wird, wenn ein verfolgtes Gerät verbunden ist. Standard: home."
         }
@@ -162,12 +164,14 @@
           "track_iface_clients": "Client MAC und IP auf dem Interface anzeigen",
           "unit_of_measurement": "Maßeinheit",
           "track_network_hosts_interval": "Intervall der Geräteverfolgung (Sekunden)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Zeitlimit für Netzwerkgeräte-Verfolgung (Sekunden)",
           "zone": "Zone für Gerätetracker"
         },
         "data_description": {
           "scan_interval": "Minimum: 10s. Standard: 30s. Niedrigere Werte erhöhen die Last auf die RouterOS API.",
           "track_network_hosts_interval": "Wie oft verfolgte Geräte angepingt und ihre Tracker aktualisiert werden. Minimum: 5s. Maximum: 300s. Standard: 10s. In großen Netzwerken erhöhen, um die Last zu senken. Nie länger als die Hälfte des Zeitlimits. Wechsel zwischen zu Hause und abwesend können sich um bis zu ein Intervall verzögern.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Nur kabelgebundene Geräte. Sekunden, bevor ein Gerät als offline gilt, wenn es nicht mehr im ARP sichtbar ist. Standard: 180s.",
           "zone": "Name der Home Assistant Zone, die verwendet wird, wenn ein verfolgtes Gerät verbunden ist. Standard: home."
         },

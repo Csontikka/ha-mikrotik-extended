@@ -36,12 +36,14 @@
         "data": {
           "scan_interval": "Scan interval (seconds)",
           "track_network_hosts_interval": "Device tracker interval (seconds)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Track network devices timeout (seconds)",
           "zone": "Zone for device tracker"
         },
         "data_description": {
           "scan_interval": "Minimum: 10s. Default: 30s. Lower values increase RouterOS API load.",
           "track_network_hosts_interval": "How often tracked devices are pinged and their trackers refreshed. Minimum: 5s. Maximum: 300s. Default: 10s. Raise it on large networks to lower the load. Never longer than half the tracking timeout. Home/away changes can lag by up to one interval.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Wired devices only. Seconds before a device is considered offline if not seen in ARP. Default: 180s.",
           "zone": "Home Assistant zone name to use when a tracked device is connected. Default: home."
         }
@@ -162,12 +164,14 @@
           "track_iface_clients": "Show client MAC and IP on interfaces",
           "unit_of_measurement": "Unit of measurement",
           "track_network_hosts_interval": "Device tracker interval (seconds)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Track network devices timeout (seconds)",
           "zone": "Zone for device tracker"
         },
         "data_description": {
           "scan_interval": "Minimum: 10s. Default: 30s. Lower values increase RouterOS API load.",
           "track_network_hosts_interval": "How often tracked devices are pinged and their trackers refreshed. Minimum: 5s. Maximum: 300s. Default: 10s. Raise it on large networks to lower the load. Never longer than half the tracking timeout. Home/away changes can lag by up to one interval.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Wired devices only. Seconds before a device is considered offline if not seen in ARP. Default: 180s.",
           "zone": "Home Assistant zone name to use when a tracked device is connected. Default: home."
         },

@@ -36,12 +36,14 @@
         "data": {
           "scan_interval": "Διάστημα σάρωσης (δευτερόλεπτα)",
           "track_network_hosts_interval": "Διάστημα ανίχνευσης συσκευών (δευτερόλεπτα)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Χρονικό όριο ανίχνευσης συσκευών δικτύου (δευτερόλεπτα)",
           "zone": "Ζώνη για παρακολούθηση συσκευής"
         },
         "data_description": {
           "scan_interval": "Ελάχιστο: 10s. Προεπιλογή: 30s. Χαμηλότερες τιμές αυξάνουν το φόρτο του RouterOS API.",
           "track_network_hosts_interval": "Πόσο συχνά γίνεται ping στις παρακολουθούμενες συσκευές και ανανεώνεται η κατάστασή τους. Ελάχιστο: 5s. Μέγιστο: 300s. Προεπιλογή: 10s. Αυξήστε το σε μεγάλα δίκτυα για μικρότερο φορτίο. Ποτέ μεγαλύτερο από το μισό του χρονικού ορίου ανίχνευσης. Οι αλλαγές εντός/εκτός σπιτιού μπορεί να καθυστερήσουν έως ένα διάστημα.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Μόνο ενσύρματες συσκευές. Δευτερόλεπτα πριν θεωρηθεί μια συσκευή εκτός σύνδεσης αν δεν εμφανίζεται στο ARP. Προεπιλογή: 180s.",
           "zone": "Όνομα ζώνης Home Assistant για χρήση όταν μια παρακολουθούμενη συσκευή συνδέεται. Προεπιλογή: home."
         }
@@ -162,12 +164,14 @@
           "track_iface_clients": "Προβολή IP και MAC πελάτη στη διεπαφή",
           "unit_of_measurement": "Μονάδα μέτρησης",
           "track_network_hosts_interval": "Διάστημα ανίχνευσης συσκευών (δευτερόλεπτα)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Χρονικό όριο ανίχνευσης συσκευών δικτύου (δευτερόλεπτα)",
           "zone": "Ζώνη για παρακολούθηση συσκευής"
         },
         "data_description": {
           "scan_interval": "Ελάχιστο: 10s. Προεπιλογή: 30s. Χαμηλότερες τιμές αυξάνουν το φόρτο του RouterOS API.",
           "track_network_hosts_interval": "Πόσο συχνά γίνεται ping στις παρακολουθούμενες συσκευές και ανανεώνεται η κατάστασή τους. Ελάχιστο: 5s. Μέγιστο: 300s. Προεπιλογή: 10s. Αυξήστε το σε μεγάλα δίκτυα για μικρότερο φορτίο. Ποτέ μεγαλύτερο από το μισό του χρονικού ορίου ανίχνευσης. Οι αλλαγές εντός/εκτός σπιτιού μπορεί να καθυστερήσουν έως ένα διάστημα.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Μόνο ενσύρματες συσκευές. Δευτερόλεπτα πριν θεωρηθεί μια συσκευή εκτός σύνδεσης αν δεν εμφανίζεται στο ARP. Προεπιλογή: 180s.",
           "zone": "Όνομα ζώνης Home Assistant για χρήση όταν μια παρακολουθούμενη συσκευή συνδέεται. Προεπιλογή: home."
         },

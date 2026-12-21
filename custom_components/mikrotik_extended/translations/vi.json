@@ -36,12 +36,14 @@
         "data": {
           "scan_interval": "Khoảng thời gian quét (giây)",
           "track_network_hosts_interval": "Chu kỳ theo dõi thiết bị (giây)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Thời gian chờ theo dõi thiết bị mạng (giây)",
           "zone": "Khu vực cho trình theo dõi thiết bị"
         },
         "data_description": {
           "scan_interval": "Tối thiểu: 10s. Mặc định: 30s. Giá trị thấp hơn làm tăng tải RouterOS API.",
           "track_network_hosts_interval": "Tần suất ping các thiết bị được theo dõi và làm mới trạng thái của chúng. Tối thiểu: 5s. Tối đa: 300s. Mặc định: 10s. Tăng giá trị trên mạng lớn để giảm tải. Không bao giờ dài hơn một nửa thời gian chờ theo dõi. Thay đổi trạng thái ở nhà/vắng nhà có thể trễ tối đa một chu kỳ.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Chỉ thiết bị có dây. Số giây trước khi thiết bị bị coi là ngoại tuyến nếu không thấy trong ARP. Mặc định: 180s.",
           "zone": "Tên vùng Home Assistant để sử dụng khi thiết bị được theo dõi kết nối. Mặc định: home."
         }
@@ -162,12 +164,14 @@
           "track_iface_clients": "Hiển thị MAC và IP của máy khách trên giao diện",
           "unit_of_measurement": "Đơn vị đo",
           "track_network_hosts_interval": "Chu kỳ theo dõi thiết bị (giây)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Thời gian chờ theo dõi thiết bị mạng (giây)",
           "zone": "Khu vực cho trình theo dõi thiết bị"
         },
         "data_description": {
           "scan_interval": "Tối thiểu: 10s. Mặc định: 30s. Giá trị thấp hơn làm tăng tải RouterOS API.",
           "track_network_hosts_interval": "Tần suất ping các thiết bị được theo dõi và làm mới trạng thái của chúng. Tối thiểu: 5s. Tối đa: 300s. Mặc định: 10s. Tăng giá trị trên mạng lớn để giảm tải. Không bao giờ dài hơn một nửa thời gian chờ theo dõi. Thay đổi trạng thái ở nhà/vắng nhà có thể trễ tối đa một chu kỳ.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Chỉ thiết bị có dây. Số giây trước khi thiết bị bị coi là ngoại tuyến nếu không thấy trong ARP. Mặc định: 180s.",
           "zone": "Tên vùng Home Assistant để sử dụng khi thiết bị được theo dõi kết nối. Mặc định: home."
         },

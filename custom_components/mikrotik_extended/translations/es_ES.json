@@ -36,12 +36,14 @@
         "data": {
           "scan_interval": "Intervalo de escaneo (segundos)",
           "track_network_hosts_interval": "Intervalo de rastreo de dispositivos (segundos)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Tiempo de espera de rastreo de dispositivos (segundos)",
           "zone": "Zona para rastreador de dispositivos"
         },
         "data_description": {
           "scan_interval": "Mínimo: 10s. Predeterminado: 30s. Valores más bajos aumentan la carga en la API de RouterOS.",
           "track_network_hosts_interval": "Cada cuánto se hace ping a los dispositivos rastreados y se actualiza su estado. Mínimo: 5s. Máximo: 300s. Predeterminado: 10s. Auméntalo en redes grandes para reducir la carga. Nunca supera la mitad del tiempo de espera de rastreo. Los cambios entre en casa y fuera pueden retrasarse hasta un intervalo.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Solo dispositivos cableados. Segundos antes de que un dispositivo se considere desconectado si no aparece en ARP. Predeterminado: 180s.",
           "zone": "Nombre de la zona de Home Assistant a usar cuando un dispositivo rastreado está conectado. Predeterminado: home."
         }
@@ -162,12 +164,14 @@
           "track_iface_clients": "Mostrar MAC e IP de cliente en las interfaces",
           "unit_of_measurement": "Unidad de medida",
           "track_network_hosts_interval": "Intervalo de rastreo de dispositivos (segundos)",
+          "track_network_hosts_local_ports": "Count a device only on local bridge ports",
           "track_network_hosts_timeout": "Tiempo de espera de rastreo de dispositivos (segundos)",
           "zone": "Zona para rastreador de dispositivos"
         },
         "data_description": {
           "scan_interval": "Mínimo: 10s. Predeterminado: 30s. Valores más bajos aumentan la carga en la API de RouterOS.",
           "track_network_hosts_interval": "Cada cuánto se hace ping a los dispositivos rastreados y se actualiza su estado. Mínimo: 5s. Máximo: 300s. Predeterminado: 10s. Auméntalo en redes grandes para reducir la carga. Nunca supera la mitad del tiempo de espera de rastreo. Los cambios entre en casa y fuera pueden retrasarse hasta un intervalo.",
+          "track_network_hosts_local_ports": "For sites bridged into one network through a tunnel (EoIP, VXLAN, VPLS). A wired device is then only counted and pinged while a local bridge port has learned its address, so a device at another site is not shown as home here. A quiet device can drop out until it sends again. Default: off.",
           "track_network_hosts_timeout": "Solo dispositivos cableados. Segundos antes de que un dispositivo se considere desconectado si no aparece en ARP. Predeterminado: 180s.",
           "zone": "Nombre de la zona de Home Assistant a usar cuando un dispositivo rastreado está conectado. Predeterminado: home."
         },
