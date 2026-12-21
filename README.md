@@ -177,6 +177,15 @@ ARP-based network host presence tracking. Configurable timeout (default 180s). S
 
 ![Device Tracker](docs/assets/images/screenshots/device_tracker.png)
 
+#### Sites bridged through a tunnel
+
+When several sites are bridged into one network through a tunnel, each router sees the hosts of all of them in its ARP table and gets an answer when it pings them, so a wired device at another site is shown as home at every site. The option *Count a device only on local bridge ports* stops that. With it on, a host on a bridge is only counted and pinged while the bridge host table of the router holds its address on a local port. A port is a tunnel port by the type of its interface, whatever its name: EoIP, VXLAN, VPLS, and a PPP link that carries the bridge. Nothing needs to be listed.
+
+- Wireless clients are not affected. They are taken from the registration table of the router, which only holds clients of that router.
+- Hosts that are not on a bridge are not affected.
+- A device that sends nothing for longer than the ageing time of the bridge (five minutes by default) drops out of the bridge host table. It is then marked away after the *Host tracking timeout* and comes back with its next packet. The router does not ping it in between, since the answer would arrive through whichever port leads to the device and bring a remote host back as well.
+- The option is off by default, and it changes nothing on a router whose bridge has no tunnel port, apart from the quiet devices above.
+
 ### WireGuard (RouterOS 7+)
 
 Each WireGuard peer gets its own device with:
@@ -634,6 +643,7 @@ These options can be changed after setup via **Settings -> Devices & Services ->
 | Scan interval | `30` s | How often the router is polled (minimum 10 s). Lower values increase load on the router. |
 | Device tracker interval | `10` s | How often tracked devices are pinged and their trackers refreshed (5 to 300 s, and never more than half the host tracking timeout unless that would be under 5 s). Raise it on large networks to lower the load on the router. Home/away changes can lag by up to one interval. |
 | Host tracking timeout | `180` s | Seconds after the last ARP/DHCP/wireless activity before a network device is marked as away. |
+| Count a device only on local bridge ports | off | For sites bridged into one network through a tunnel. A wired device is only counted and pinged while a local bridge port has learned its address. See [Sites bridged through a tunnel](#sites-bridged-through-a-tunnel). |
 | Zone | `home` | HA zone used for device tracker `home`/`not_home` state. |
 | Sensor preset | recommended | Quick preset selector — see below. |
 | Interface entities | enabled | Per-interface entities: port switches, port trackers, traffic sensors and IP address sensors. Disable to monitor only the core device, useful on large switches. Disabling also skips the per-port link queries, which is where most of the polling load on a large switch comes from. Note that disabling removes those entities and their per-port devices from Home Assistant, so a renamed port or an assigned area is not restored when you switch back. |
