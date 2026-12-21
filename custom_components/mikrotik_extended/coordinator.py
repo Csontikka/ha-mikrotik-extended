@@ -1067,7 +1067,9 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
         self.host_tracking_initialized = False
         # Where each address is learned right now, by the last bridge host
         # table that could be read; None until one was.
-        self.bridge_host_now: dict[str, str] | None = None
+        self.bridge_host_now: dict[str, set[str]] | None = None
+        self.bridge_host_unread_reported = False
+        self.interface_types: dict[str, str] = {}
 
         self.support_capsman = False
         self.support_wireless = False
@@ -2309,9 +2311,14 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
     # ---------------------------
     def get_interface(self) -> None:
         """Get all interfaces data from Mikrotik"""
+        rows = self.api.query("/interface")
+        if rows is not None:
+            # Every interface by name, also the kinds the store below leaves
+            # out: the server side of a PPP link can be a bridge port.
+            self.interface_types = {str(row["name"]): str(row.get("type", "")) for row in rows if "name" in row}
         self.ds["interface"] = parse_api(
             data=self.ds["interface"],
-            source=self.api.query("/interface"),
+            source=rows,
             key="default-name",
             key_secondary="name",
             vals=[
@@ -2577,7 +2584,18 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
             # it, which the wireless port check relies on. Where a host is
             # learned right now is kept apart, and a read that failed leaves
             # the last answer standing.
-            self.bridge_host_now = {str(row["mac-address"]): str(row.get("interface", "")) for row in rows if "mac-address" in row and not row.get("local")}
+            # An address can be listed once per VLAN, on different ports.
+            now: dict[str, set[str]] = {}
+            for row in rows:
+                if "mac-address" in row and not row.get("local") and row.get("interface"):
+                    now.setdefault(str(row["mac-address"]), set()).add(str(row["interface"]))
+            self.bridge_host_now = now
+        elif self.option_track_hosts_local_ports and self.bridge_host_now is None and not self.bridge_host_unread_reported:
+            self.bridge_host_unread_reported = True
+            _LOGGER.warning(
+                "Mikrotik %s: the bridge host table could not be read, so the option to count a device only on local bridge ports holds nothing back until it can",
+                self.host,
+            )
         self.ds["bridge_host"] = parse_api(
             data=self.ds["bridge_host"],
             source=rows,
@@ -4896,18 +4914,29 @@ class MikrotikCoordinator(DataUpdateCoordinator[None]):
         """
         if not self.option_track_hosts_local_ports or self.bridge_host_now is None:
             return False
-        port = self.bridge_host_now.get(uid)
-        if port:
-            iface = self._interface_named(port)
-            return iface is not None and is_tunnel_port_type(str(iface.get("type", "")))
+        ports = self.bridge_host_now.get(uid)
+        if ports:
+            # Here as soon as one local port holds it.
+            return all(is_tunnel_port_type(self._interface_type(port)) for port in ports)
+        # No port holds it now. A host the table held before is on a bridge,
+        # whatever its ARP entry names: with a VLAN on the bridge that is the
+        # VLAN interface.
         arp = self.ds["arp"].get(uid, {})
-        if arp.get("bridge"):
+        if uid in self.ds["bridge_host"] or arp.get("bridge"):
             return True
         for name in (arp.get("interface"), self.ds["host"].get(uid, {}).get("interface")):
-            iface = self._interface_named(name) if name else None
-            if iface is not None:
-                return iface.get("type") == "bridge"
+            kind = self._interface_type(name) if name else ""
+            if kind:
+                return kind == "bridge"
         return False
+
+    def _interface_type(self, name: str) -> str:
+        """Type of the interface called ``name``; empty when it is not known."""
+        kind = self.interface_types.get(name)
+        if kind is None:
+            iface = self._interface_named(name)
+            kind = str(iface.get("type", "")) if iface is not None else ""
+        return "" if kind == "unknown" else kind
 
     # ---------------------------
     #   _is_wifi_bridge_port_host

@@ -26,8 +26,11 @@ BRIDGE_ROWS = [
 ]
 
 
+ADDRESS = {LOCAL: "192.0.2.11", REMOTE: "192.0.2.12", AGED: "192.0.2.13", ROUTED: "198.51.100.14"}
+
+
 def _host(mac, interface="bridge"):
-    return {"source": "arp", "address": "192.0.2.10", "mac-address": mac, "interface": interface, "host-name": mac, "available": False, "last-seen": False}
+    return {"source": "arp", "address": ADDRESS[mac], "mac-address": mac, "interface": interface, "host-name": mac, "available": False, "last-seen": False}
 
 
 def _main(hass, local_ports=True):
@@ -94,14 +97,14 @@ class TestWhereAHostIs:
         main = _main(hass)
         main.api.query = MagicMock(return_value=None)
         main.get_bridge()
-        assert main.bridge_host_now == {LOCAL: "ether2", REMOTE: "to-site-b"}
+        assert main.bridge_host_now == {LOCAL: {"ether2"}, REMOTE: {"to-site-b"}}
 
     def test_the_table_follows_the_router(self, hass):
         """The live table drops what the router dropped; the kept store does not."""
         main = _main(hass)
         main.api.query = MagicMock(return_value=[{"mac-address": REMOTE, "interface": "ether2", "bridge": "bridge", "local": False}])
         main.get_bridge()
-        assert main.bridge_host_now == {REMOTE: "ether2"}
+        assert main.bridge_host_now == {REMOTE: {"ether2"}}
         assert LOCAL in main.ds["bridge_host"]
         assert main.host_off_local_ports(REMOTE) is False, "it came over to a local port"
         assert main.host_off_local_ports(LOCAL) is True, "aged out of the table"
@@ -111,6 +114,50 @@ class TestWhereAHostIs:
         main.ds["arp"] = {}
         assert main.host_off_local_ports(AGED) is True
         assert main.host_off_local_ports(ROUTED) is False
+
+    def test_server_side_ppp_port_is_a_tunnel(self, hass):
+        """The interface store leaves the -in kinds out; the port is still told by its type."""
+        main = _main(hass)
+        rows = [
+            {"name": "ether2", "default-name": "ether2", "type": "ether"},
+            {"name": "bridge", "type": "bridge"},
+            {"name": "<l2tp-site-b>", "type": "l2tp-in"},
+        ]
+        main.ds["interface"] = {}
+        main.api.query = MagicMock(side_effect=lambda path, *a, **k: [dict(r) for r in rows] if path == "/interface" else None)
+        main.get_interface()
+        assert "<l2tp-site-b>" not in {v.get("name") for v in main.ds["interface"].values()}
+        main.bridge_host_now = {REMOTE: {"<l2tp-site-b>"}, LOCAL: {"ether2"}}
+        assert main.host_off_local_ports(REMOTE) is True
+        assert main.host_off_local_ports(LOCAL) is False
+
+    def test_aged_host_behind_a_vlan_of_the_bridge(self, hass):
+        """Its ARP entry names the VLAN interface, which says nothing of a bridge."""
+        main = _main(hass)
+        main.ds["interface"]["vlan10"] = {"name": "vlan10", "type": "vlan"}
+        for uid in (REMOTE, AGED):
+            main.ds["arp"][uid].update(interface="vlan10", bridge="")
+            main.ds["host"][uid]["interface"] = "vlan10"
+        main.bridge_host_now = {LOCAL: {"ether2"}}
+        assert main.host_off_local_ports(REMOTE) is True, "the table held it before"
+        assert main.host_off_local_ports(AGED) is False, "never seen on the bridge, so nothing says it is on one"
+
+    def test_address_listed_on_two_ports_is_here_if_one_is_local(self, hass):
+        """With VLAN filtering the table lists an address once per VLAN."""
+        main = _main(hass)
+        rows = [dict(row) for row in BRIDGE_ROWS] + [{"mac-address": REMOTE, "interface": "ether2", "bridge": "bridge", "local": False, "vid": 20}]
+        main.api.query = MagicMock(return_value=rows)
+        main.get_bridge()
+        assert main.bridge_host_now[REMOTE] == {"to-site-b", "ether2"}
+        assert main.host_off_local_ports(REMOTE) is False
+
+    def test_unreadable_table_is_said_once(self, hass, caplog):
+        main = _make_coordinator(hass, options={"track_network_hosts": True, "track_network_hosts_local_ports": True})
+        main.api.query = MagicMock(return_value=None)
+        main.get_bridge()
+        main.get_bridge()
+        assert caplog.text.count("bridge host table could not be read") == 1
+        assert main.host_off_local_ports(LOCAL) is False
 
     def test_port_of_unknown_type_counts_as_local(self, hass):
         main = _main(hass)
@@ -129,8 +176,7 @@ class TestTrackerCycle:
 
         await tracker._async_update_data()
 
-        assert sorted(call.args[0] for call in tracker.api.arp_ping.call_args_list) == ["192.0.2.10", "192.0.2.10"]
-        assert tracker.api.arp_ping.call_count == 2
+        assert sorted(call.args[0] for call in tracker.api.arp_ping.call_args_list) == [ADDRESS[LOCAL], ADDRESS[ROUTED]]
         hosts = main.ds["host"]
         assert hosts[LOCAL]["available"] is True and hosts[ROUTED]["available"] is True
         assert hosts[LOCAL]["last-seen"] and hosts[ROUTED]["last-seen"]

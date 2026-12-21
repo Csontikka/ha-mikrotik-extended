@@ -183,6 +183,8 @@ When several sites are bridged into one network through a tunnel, each router se
 
 - Wireless clients are not affected. They are taken from the registration table of the router, which only holds clients of that router.
 - Hosts that are not on a bridge are not affected.
+- A tunnel that is a bridge port through a VLAN or a bonding interface on top of it is not recognised, since the port then has the type of the VLAN or the bond.
+- If the bridge host table cannot be read, nothing is held back, and the log says so once.
 - A device that sends nothing for longer than the ageing time of the bridge (five minutes by default) drops out of the bridge host table. It is then marked away after the *Host tracking timeout* and comes back with its next packet. The router does not ping it in between, since the answer would arrive through whichever port leads to the device and bring a remote host back as well.
 - The option is off by default, and it changes nothing on a router whose bridge has no tunnel port, apart from the quiet devices above.
 
