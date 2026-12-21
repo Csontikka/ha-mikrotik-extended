@@ -9,7 +9,7 @@ from collections import deque
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_VERIFY_SSL
-from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.core import HomeAssistant, SupportsResponse, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady, ServiceValidationError, Unauthorized, UnknownUser
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry
@@ -476,6 +476,11 @@ async def async_setup(hass: HomeAssistant, _config: dict) -> bool:  # NOSONAR â€
     return True
 
 
+@callback
+def _data_update_wanted() -> None:
+    """Listener that only keeps the data update of an entry scheduled."""
+
+
 # ---------------------------
 #   async_setup_entry
 # ---------------------------
@@ -512,6 +517,13 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         data_coordinator=coordinator,
         tracker_coordinator=coordinator_tracker,
     )
+
+    if coordinator.option_track_network_hosts:
+        # The host trackers read the tables the data update fetched, and Home
+        # Assistant only keeps the timer of a coordinator that something
+        # listens to. With every entity of the data update disabled, the
+        # trackers would go on with the tables of the start, without a word.
+        config_entry.async_on_unload(coordinator.async_add_listener(_data_update_wanted))
 
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
